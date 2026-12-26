@@ -23,7 +23,7 @@ const replays = new WeakMap<object, Replay<unknown>>()
 
 /** At most this many checkpoints per replay (each is a copy of the heightfield or profile). */
 const MAX_CHECKPOINTS = 64
-const MIN_CHECKPOINT_STEP = 500
+const MIN_CHECKPOINT_STEP = 16
 
 /**
  * Forward: applies the moves not applied yet. Backward: restarts from the last checkpoint at or
@@ -48,7 +48,9 @@ export function replayTo<T>(
     r.applied = cp ? cp.applied : -1
     r.version++
   }
-  const every = Math.max(MIN_CHECKPOINT_STEP, Math.ceil(moves.length / MAX_CHECKPOINTS))
+  // Multi-axis stock models are more expensive than a turned profile or Z map.
+  const limit = typeof r.model === 'object' && r.model && 'faceMap' in r.model ? 6 : MAX_CHECKPOINTS
+  const every = Math.max(MIN_CHECKPOINT_STEP, Math.ceil(moves.length / limit))
   let changed = false
   for (let k = r.applied + 1; k <= index; k++) {
     const m = moves[k]

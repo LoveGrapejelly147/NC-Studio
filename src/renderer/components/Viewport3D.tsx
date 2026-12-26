@@ -28,10 +28,14 @@ import { ChuckModel, TableModel, TailstockModel } from './Fixtures'
 import { RotaryTool, TurningTool } from './ToolModels'
 import { onProfile, pathPoints, snapMeasure, type MeasurePart } from '../geometry/measure'
 import { buildLayer, rotateZ, scaled, toScene, type Layer } from '../geometry/paths'
+import { traceSurface, type SurfaceTrace } from '../surfaceTrace'
 import { useI18n } from '../i18n'
 import { latheToolAngle, viewAngles, viewDirection, type ViewKind } from '../views'
 
 interface Props {
+  onSurface?: (trace: SurfaceTrace) => void
+  extras?: ReactNode
+  traceMoves?: readonly number[]
   machine: Machine
   /** Raw material from the project (or the machine's default), null for none. */
   stock: StockData | null
@@ -303,6 +307,9 @@ export function Viewport3D({
   measuring,
   ortho,
   finished,
+  onSurface,
+  extras,
+  traceMoves,
   highlight
 }: Props) {
   const { t } = useI18n()
@@ -365,8 +372,12 @@ export function Viewport3D({
   }, [result, lathe, size, stock, workOffsets])
   // The operation picked in the feature tree, drawn bright over the path
   const highlighted = useMemo(
-    () => (highlight && result ? buildLayer(result.moves.slice(highlight.first, highlight.last + 1), (m) => m.points) : null),
-    [highlight, result]
+    () => {
+      if (!result) return null
+      if (traceMoves?.length) return buildLayer(traceMoves.flatMap(k => result.moves[k] ?? []), (m) => m.toolCenter ?? m.points)
+      return highlight ? buildLayer(result.moves.slice(highlight.first, highlight.last + 1), (m) => m.points) : null
+    },
+    [highlight, result, traceMoves]
   )
   const toolLength = Math.max(20, size * 0.4)
   // Machine view (lathe): everything on the spindle turns by -C, so the tool stays in the X/Z plane
@@ -408,6 +419,13 @@ export function Viewport3D({
     return snapMeasure(measureKey, measurePart, [local.x, local.y, local.z], Math.max(0.5, size * 0.03), feedPoints)
   }
   /** Measuring: a click (not a drag) picks the snapped point; a third click starts over. */
+  function inspect(e: ThreeEvent<MouseEvent>) {
+    if (!onSurface || e.delta > 4 || !part.current) return
+    const hit = e.intersections.find(i => isMeasurable(i.object) && i.object.type === 'Mesh')
+    if (!hit) return
+    const p = part.current.worldToLocal(hit.point.clone())
+    onSurface(traceSurface(measurePart, [p.x, p.y, p.z]))
+  }
   function pick(e: ThreeEvent<MouseEvent>) {
     if (!measuring || e.delta > 4) return
     const p = snapAt(e)
@@ -463,7 +481,7 @@ export function Viewport3D({
       {/* Machine coordinates. Lathe: Z = spindle axis (scene Z). Mill: machine Z is up (scene Y). */}
       <group
         rotation={lathe ? [0, 0, 0] : [-Math.PI / 2, 0, 0]}
-        onClick={measuring ? pick : undefined}
+        onClick={measuring ? pick : onSurface ? inspect : undefined}
         onPointerMove={measuring ? hoverAt : undefined}
         onPointerOut={measuring ? () => setHover(null) : undefined}
       >
@@ -471,7 +489,7 @@ export function Viewport3D({
         <group ref={part} rotation={[0, 0, turn]}>
           <Spin rate={lathe && machineView ? spinRate : 0}>
             <group userData={MEASURABLE}>
-              {showStock && stock && (cutting && lathe ? null : <Stock stock={stock} faded={faded} zero={stockZero} />)}
+              {showStock && stock && (cutting ? null : <Stock stock={stock} faded={faded} zero={stockZero} />)}
               {cutting && <Machining moves={result.moves} index={finished ? result.moves.length - 1 : index} stock={stock} zero={stockZero} lathe={lathe} ballTools={ballTools} radialTools={radialTools} color={stock.color ?? COLORS.stock} />}
             </group>
             {showHolding && chuck && <ChuckModel chuck={chuck} hit={chuckHit} />}
@@ -499,6 +517,7 @@ export function Viewport3D({
         </group>
         {table && (showHolding || showVise) && <TableModel layout={table} showTable={showHolding} showVise={showVise} />}
         {showTailstock && tailstock && <TailstockModel tailstock={tailstock} engaged={!!result?.moves[Math.max(index, 0)]?.state.tailstock && index >= 0} hit={tailstockHit} />}
+        {extras}
         {toolModel}
         <axesHelper args={[size * 0.75]} />
       </group>

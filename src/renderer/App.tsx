@@ -5,6 +5,7 @@ import { machineText } from '@i18n/machineText'
 import type { MenuCommand, OpenedFile, RecentItem } from '../preload/api'
 import { EXAMPLES, EXERCISES, loadBundled } from './bundled'
 import { HelpMenu, ShortcutsDialog } from './components/HelpMenu'
+import { EncodingPreview, RecoveryList, type SavedDraft } from './components/DocumentDialogs'
 import { NewProgramDialog } from './components/NewProgramDialog'
 import { OpenProgramDialog } from './components/OpenProgramDialog'
 import type { SetupChoice } from './components/SetupPicker'
@@ -18,7 +19,7 @@ import { useRecent } from './recent'
 import { simulationInput } from './simulationInput'
 import { readThumb, thumbKey } from './thumbnail'
 import { usePartThumbnails, type ThumbJob } from './useThumbnails'
-import type { DocInit } from './documentStart'
+import type { CopySource, DocInit } from './documentStart'
 import { Workspace, type DocState, type Layout, type WorkspaceHandle } from './Workspace'
 
 const LAYOUT_KEY = 'cncsim.layout'
@@ -31,7 +32,7 @@ const MAX_TABS = 8
 const read = storage.get
 const write = storage.set
 // "cam" was the 3D model layout's former name
-const readLayout = (): Layout => (read(LAYOUT_KEY) === 'cam' || read(LAYOUT_KEY) === 'model' ? 'model' : 'machine')
+const readLayout = (): Layout => (read(LAYOUT_KEY) === 'machine' ? 'machine' : 'model')
 const readLast = (): LastChoice => readJson(storage, LAST_KEY, {}, (v): v is LastChoice => typeof v === 'object' && v !== null)
 
 /** A tab: the start screen, or an open document. */
@@ -58,7 +59,16 @@ export function App() {
   const [tour, setTour] = useState(-1)
   const [shortcuts, setShortcuts] = useState(false)
   /** A program waiting for its machine and control (Open program dialog). */
-  const [pending, setPending] = useState<OpenedFile | null>(null)
+  const [pending, setPending] = useState<(OpenedFile & { copy?: CopySource }) | null>(null)
+  const [uncertain, setUncertain] = useState<OpenedFile | null>(null)
+  const [drafts, setDrafts] = useState<SavedDraft[]>([])
+  useEffect(() => {
+    let live = true
+    void platform.recovery?.list().then((items) => {
+      if (live) setDrafts(items)
+    }).catch(() => { if (live) window.alert('无法读取恢复副本，请检查用户目录。') })
+    return () => { live = false }
+  }, [platform.recovery])
   const [creating, setCreating] = useState(false)
 
   const changeLayout = (next: Layout) => {
@@ -131,9 +141,13 @@ export function App() {
   const issueText = (i: ConfigIssue) =>
     i.kind === 'invalid-json' ? t('config.invalidJson', { source: i.source, message: i.message }) : t('config.issue', { source: i.source, path: i.path || t('config.root'), message: i.message })
   /** A project opens as it is; a program alone first asks for its machine and control. */
-  function openFile(f: OpenedFile) {
+  function openFile(f: OpenedFile, copy?: CopySource) {
+    if (f.encodingOptions?.length) {
+      setUncertain(f)
+      return
+    }
     if (!f.project) {
-      setPending(f)
+      setPending({ ...f, copy })
       return
     }
     const r = loadProject(f.project.text, f.project.path)
@@ -146,8 +160,30 @@ export function App() {
       window.alert(t('project.unknownConfig', { machine: pr.machine, control: pr.control }))
     if (platform.desktop && f.project.programMissing) window.alert(t('project.programMissing', { program: pr.program }))
     // Desktop and examples: the program file read with it; browser files: the copy inside the project
-    const text = f.text || (pr.programText ?? '')
-    addDoc({ kind: 'project', program: { name: pr.program.slice(pr.program.lastIndexOf('/') + 1), path: f.path || pr.program, text }, project: pr, projectPath: f.project.path })
+    const text = copy ? f.text : f.text || (pr.programText ?? '')
+    addDoc({ kind: 'project', program: { name: copy ? f.name : pr.program.slice(pr.program.lastIndexOf('/') + 1), path: copy ? '' : f.path || pr.program, text }, project: pr, projectPath: copy ? '' : f.project.path, copy })
+  }
+  function restoreDraft(d: SavedDraft) {
+    const r = loadProject(d.project)
+    if (!r.ok) {
+      window.alert(t('project.invalid') + '\n' + r.issues.map(issueText).join('\n'))
+      return
+    }
+    if (tabs.filter((tab) => tab.kind === 'doc').length >= MAX_TABS) {
+      window.alert(t('tabs.tooMany', { max: MAX_TABS }))
+      return
+    }
+    const copy = { source: d.source, projectSource: d.projectSource, draftId: d.id }
+    addDoc({ kind: 'project', program: { name: d.name, path: '', text: d.text }, project: r.value, projectPath: '', copy })
+    setDrafts((xs) => xs.filter((item) => item.id !== d.id))
+  }
+  async function discardDraft(id: string) {
+    try {
+      await platform.recovery?.discard(id)
+      setDrafts((xs) => xs.filter((item) => item.id !== id))
+    } catch {
+      window.alert('无法删除该副本，请检查用户目录。')
+    }
   }
   function openPending(choice: SetupChoice) {
     if (!pending) return
@@ -155,10 +191,10 @@ export function App() {
     const library = [...cfg.libraries, ...libraries.user].find((x) => x.id === choice.libraryId) ?? null
     const kind = machine ? machineKind(machine) : 'mill'
     write(LAST_KEY, JSON.stringify({ ...readLast(), [kind]: { machineId: choice.machineId, controlId: choice.controlId } }))
-    const program = { name: pending.name, path: pending.path, text: pending.text }
-    recent.record(program)
+    const program = { name: pending.name, path: pending.copy ? '' : pending.path, text: pending.text }
+    if (!pending.copy) recent.record(program)
     setPending(null)
-    addDoc({ kind: 'program', program, machineId: choice.machineId, controlId: choice.controlId, library })
+    addDoc({ kind: 'program', program, machineId: choice.machineId, controlId: choice.controlId, library, copy: pending.copy })
   }
   function createProgram(programKind: ProgramKind, number: number, choice: SetupChoice) {
     setCreating(false)
@@ -361,6 +397,12 @@ export function App() {
         />
       )}
       {creating && <NewProgramDialog machines={cfg.machines} controls={cfg.controls} initial={lastFor()} onCreate={createProgram} onClose={() => setCreating(false)} />}
+      {uncertain && <EncodingPreview file={uncertain} close={() => setUncertain(null)} accept={(text) => {
+        const copy = { source: uncertain.path, projectSource: uncertain.project?.path ?? '' }
+        openFile({ ...uncertain, text, encodingOptions: undefined }, copy)
+        setUncertain(null)
+      }} />}
+      {drafts.length > 0 && <RecoveryList drafts={drafts} close={() => setDrafts([])} restore={restoreDraft} discard={(id) => void discardDraft(id)} />}
     </div>
   )
 }

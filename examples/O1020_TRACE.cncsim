@@ -1,0 +1,14 @@
+{
+  "format": "cnc-simulator-project",
+  "version": 1,
+  "description": {
+    "en": "Trace two calls to the same subprogram",
+    "zh-CN": "双段轮廓 · 对照同一子程序的两次调用",
+    "pt-BR": "Duas chamadas do mesmo subprograma",
+    "es": "Dos llamadas al mismo subprograma"
+  },
+  "program": "O1020_TRACE.nc",
+  "machine": "romi-gl300",
+  "control": "fanuc-0i-tf-system-b",
+  "stock": { "shape": "cylinder", "diameter": 50, "length": 80, "color": "#9aa6b1", "offset": { "Z": 0 } }
+}

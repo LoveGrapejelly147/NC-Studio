@@ -37,5 +37,9 @@ export function useCodePanel() {
     el.addEventListener('pointerup', up)
   }
 
-  return { fontSize, codeWidth, changeFont, startResize }
+  function resetWidth() {
+    setCodeWidth(300)
+    storage.set(WIDTH_KEY, '300')
+  }
+  return { fontSize, codeWidth, changeFont, startResize, resetWidth }
 }

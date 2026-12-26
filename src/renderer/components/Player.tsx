@@ -119,7 +119,7 @@ export function Player({ time, total, playing, speed, disabled, runDisabled, onS
         <label title={t('panel.rapidHint')}>
           {t('panel.rapid')}
           <select value={panel.rapid} onChange={(e) => onPanel({ rapid: Number(e.target.value) })}>
-            {RAPIDS.map((r) => (
+            {Array.from(new Set([...RAPIDS, panel.rapid])).sort((a, b) => a - b).map((r) => (
               <option key={r} value={r}>{r === 10 ? 'F0' : r}</option>
             ))}
           </select>

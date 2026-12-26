@@ -3,9 +3,11 @@ import type { ChuckCollision, ConfigIssue, Diagnostic, HolderCollision } from '@
 import { diagnosticText } from '@i18n/diagnosticText'
 import { alarmText } from '@i18n/machineText'
 import { useI18n } from '../i18n'
+import { diagnosticAdvice } from '../diagnosticAdvice'
 import { configIssueText } from '../messages'
 
 interface MessagesProps {
+  lines?: readonly string[]
   issues: ConfigIssue[]
   diagnostics: Diagnostic[]
   collisions: HolderCollision[]
@@ -20,7 +22,7 @@ interface MessagesProps {
  * Messages and alarms of the run. Memoized: playback re-renders the app on every frame, and a CAM
  * program can bring thousands of messages that would all be drawn again each time.
  */
-export const Messages = memo(function Messages({ issues, diagnostics, collisions, chuckCollisions, onDiagnostic, onMove, bare }: MessagesProps) {
+export const Messages = memo(function Messages({ lines, issues, diagnostics, collisions, chuckCollisions, onDiagnostic, onMove, bare }: MessagesProps) {
   const { lang, t } = useI18n()
   const count = diagnostics.length + issues.length + collisions.length + chuckCollisions.length
   return (
@@ -43,6 +45,8 @@ export const Messages = memo(function Messages({ issues, diagnostics, collisions
           <span>
             L{d.line + 1} · {d.alarm?.message && <strong>{alarmText(d, lang)} · </strong>}
             {diagnosticText(d, lang)}
+            {lines && <code>{lines[d.line]}</code>}
+            {lang === 'zh-CN' && diagnosticAdvice(d) && <small>{diagnosticAdvice(d)}</small>}
           </span>
         </button>
       ))}

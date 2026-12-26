@@ -9,6 +9,11 @@ function subscribe(channel: string, listener: (...args: never[]) => void): () =>
 }
 
 const api: CncApi = {
+  recovery: {
+    list: () => ipcRenderer.invoke(CHANNELS.listDrafts),
+    save: (draft) => ipcRenderer.invoke(CHANNELS.saveDraft, draft),
+    discard: (id) => ipcRenderer.invoke(CHANNELS.discardDraft, id)
+  },
   openFile: () => ipcRenderer.invoke(CHANNELS.openFile),
   saveFile: (file, saveAs) => ipcRenderer.invoke(CHANNELS.saveFile, file, saveAs),
   saveProject: (request, saveAs) => ipcRenderer.invoke(CHANNELS.saveProject, request, saveAs),

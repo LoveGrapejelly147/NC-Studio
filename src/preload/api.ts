@@ -4,6 +4,10 @@ export interface OpenedFile {
   name: string
   path: string
   text: string
+  /** An undecided legacy encoding must be previewed before the program can open. */
+  encodingOptions?: { label: string; text: string }[]
+  /** Recovery and transcoding must never replace the original. */
+  createNew?: boolean
   /** Set when a project (.cncsim) was opened: name, path and text above are its program's. */
   project?: { path: string; text: string; programMissing: boolean }
 }
@@ -14,6 +18,22 @@ export interface SaveProjectRequest {
   /** Current project file, or '' for a new one. */
   projectPath: string
   programPath: string
+  createNew?: boolean
+}
+
+export interface Draft {
+  id: string
+  source: string
+  projectSource: string
+  name: string
+  text: string
+  project: string
+}
+
+export interface RecoveryApi {
+  list: () => Promise<Array<Draft & { updatedAt: number }>>
+  save: (draft: Draft) => Promise<void>
+  discard: (id: string) => Promise<void>
 }
 
 /** A file in File > Open recent and on the start screen. */
@@ -49,6 +69,7 @@ export type MenuCommand =
   | 'view:fit'
 
 export interface CncApi {
+  recovery: RecoveryApi
   /** Shows the system dialog and returns the chosen program, or null if cancelled. */
   openFile: () => Promise<OpenedFile | null>
   /**
@@ -84,6 +105,9 @@ export interface CncApi {
 }
 
 export const CHANNELS = {
+  listDrafts: 'drafts:list',
+  saveDraft: 'drafts:save',
+  discardDraft: 'drafts:discard',
   openFile: 'file:open',
   fileOpened: 'file:opened',
   saveFile: 'file:save',

@@ -34,6 +34,8 @@ import {
 } from '@core/index'
 import type { MenuCommand } from '../preload/api'
 import { EXERCISES, isExample, type BundledConfigs, type Program } from './bundled'
+import { TracePanel, type TraceChoice } from './components/TracePanel'
+import type { SurfaceTrace } from './surfaceTrace'
 import { CodeView } from './components/CodeView'
 import { ProgramEditor, type EditorHandle } from './components/ProgramEditor'
 import { CncModal } from './components/CncModal'
@@ -57,6 +59,7 @@ import { diagnosticText } from '@i18n/diagnosticText'
 import { alarmText, machineText } from '@i18n/machineText'
 import { useI18n } from './i18n'
 import { useCodePanel } from './useCodePanel'
+import { useDocumentDraft } from './useDocumentDraft'
 import { useDisplayOptions } from './useDisplayOptions'
 import { usePlayback } from './usePlayback'
 import { collisionsOf, fixtureHitAt, holderHitAt } from './collisions'
@@ -137,7 +140,8 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const [program, setProgram] = useState<Program>(start.program)
   // EDIT: the text is in CodeMirror (read it with editor.current.getText()); MEM: read-only run screen
   const [mode, setMode] = useState<'mem' | 'edit'>(start.mode)
-  const [dirty, setDirty] = useState(start.dirty)
+  const [savedText, setSavedText] = useState<string | null>(start.dirty ? null : start.program.text)
+  const textDirty = savedText !== program.text
   const editor = useRef<EditorHandle>(null)
   /** Bumped on each edit: the path is recomputed a moment after typing stops. */
   const [editTick, setEditTick] = useState(0)
@@ -145,6 +149,9 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const [setup, setSetup] = useState<Setup>(start.setup)
   /** The .cncsim file the setup came from, or null for a program opened alone. */
   const [projectPath, setProjectPath] = useState<string | null>(start.projectPath)
+  const copy = 'copy' in init ? init.copy : undefined
+  const draft = useDocumentDraft(platform.recovery, program, copy, machineId, controlId, setup, projectPath, textDirty)
+  const dirty = draft.dirty
   // One worker for the tab's lifetime: closing the tab stops it
   const [simulator] = useState(createSimulator)
   useEffect(() => simulator.dispose, [simulator])
@@ -153,7 +160,15 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const [panel, setPanel] = useState<PanelState>({ singleBlock: false, optionalStop: false, blockSkip: false, feed: 100, rapid: 100, spindle: 100 })
   /** Lines where playback stops before running them. */
   const [breakpoints, setBreakpoints] = useState<ReadonlySet<number>>(() => new Set())
-  const { fontSize, codeWidth, changeFont, startResize } = useCodePanel()
+  const { fontSize, codeWidth, changeFont, startResize, resetWidth } = useCodePanel()
+  const [stale, setStale] = useState(false)
+  const [trace, setTrace] = useState<TraceChoice | null>(null)
+  const [side, setSide] = useState<'status' | 'job' | 'trace' | 'diagnostics'>('status')
+  const [hidden, setHidden] = useState({ code: false, view: false, side: false, time: false })
+  function reveal(next: typeof side) {
+    setSide(next)
+    setHidden(h => ({ ...h, side: false }))
+  }
   /** Page of the machine layout picked with the soft keys. */
   const [screen, setScreen] = useState<Screen>('graph')
   const [view, setView] = useState<{ kind: ViewKind; n: number }>({ kind: 'iso', n: 0 })
@@ -180,14 +195,39 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const [editingOffsets, setEditingOffsets] = useState(false)
   const [editingToolOffsets, setEditingToolOffsets] = useState(false)
 
-  const lines = useMemo(() => program.text.replace(/\r/g, '').split('\n'), [program])
+  const lines = useMemo(() => program.text.split(/\r\n?|\n/), [program])
   /** First block of the program (skips the % leader and blank lines): where RESET puts the cursor. */
   const startLine = useMemo(() => Math.max(0, lines.findIndex((l) => l.trim() !== '' && l.trim() !== '%')), [lines])
   // Simulated in the worker as soon as the tab opens (below), then played back like the control does
   const playback = usePlayback({ speed, singleBlock: panel.singleBlock, optionalStop: panel.optionalStop, breakpoints })
   const { timeline: tl, time, playing, atReset, index, fraction, runState, ended, seek, seekMove, step, togglePlay, jumpToLine } = playback
   const result = tl?.result ?? null
-  const moves = result?.moves ?? []
+  const moves = result?.moves ?? NO_MOVES
+  function invalidateRun() {
+    simulator.cancel()
+    playback.pause()
+    setStale(true)
+    setBusy(false)
+    setTrace(null)
+  }
+  function traceLine(line: number) {
+    setTrace({ line })
+    setSelectedOp(-1)
+    reveal('trace')
+    jumpToLine(line)
+  }
+  function tracePoint(surface: SurfaceTrace) {
+    const k = surface.candidates.at(-1)
+    setTrace({ line: k === undefined ? -1 : moves[k]?.line ?? -1, surface, focus: k })
+    setSelectedOp(-1)
+    reveal('trace')
+    if (k !== undefined) seekMove(k)
+  }
+  const highlightedMoves = useMemo(() => {
+    if (!trace) return undefined
+    if (trace.focus !== undefined) return [trace.focus]
+    return tl?.movesByLine.get(trace.line)
+  }, [trace, tl])
   const move = moves[index]
   // At the end of the program the screen shows the end block and the state it left (spindle stopped):
   // the blocks after the last move make no move of their own
@@ -210,8 +250,13 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
       return
     }
     setBusy(true)
+    setTrace(null)
+    setSelectedOp(-1)
+    playback.pause()
     void simulator.run(input).then((result) => {
       setBusy(false)
+      setStale(false)
+      if (result.diagnostics.some(d => d.severity !== 'info')) reveal('diagnostics')
       playback.load(result, overridesOf(pn))
     })
   }
@@ -222,7 +267,10 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   }
   /** Asks before throwing away unsaved edits. */
   function canDiscard(): boolean {
-    return !dirty || window.confirm(t('dialog.unsavedDiscard', { name: program.name }))
+    if (!dirty) return true
+    if (!window.confirm(t('dialog.unsavedDiscard', { name: program.name }))) return false
+    draft.discard()
+    return true
   }
   async function saveProject(saveAs: boolean) {
     const current = currentProgram()
@@ -230,22 +278,37 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
     const data = projectData(machine.id, control.id, setup)
     let p = current
     // On the desktop the project points to the program file, so a new or edited program is saved first
-    if (platform.projectNeedsProgramFile && (dirty || !p.path || p.path.startsWith('example:'))) {
+    if (platform.projectNeedsProgramFile && (textDirty || !p.path || p.path.startsWith('example:'))) {
       const saved = await save(false)
       if (!saved) return
       p = saved
     }
-    const path = await platform.saveProject({ project: data, projectPath, program: p }, saveAs)
-    if (path) setProjectPath(path)
+    const createNew = !!copy && !projectPath
+    try {
+      const path = await platform.saveProject({ project: data, projectPath, program: p, createNew }, saveAs)
+      if (path) {
+        setProjectPath(path)
+        draft.savedProject()
+        if (!platform.projectNeedsProgramFile) setSavedText(p.text)
+      }
+    } catch {
+      window.alert(createNew ? '工程未保存，请选择一个尚不存在的新文件。' : '工程保存失败，请检查路径和写入权限。')
+    }
   }
   /** Saves the program; returns it with its new name and path, or null if cancelled. */
   async function save(saveAs: boolean): Promise<Program | null> {
-    const r = await platform.saveProgram(currentProgram(), saveAs)
-    if (!r) return null
-    const p = { name: r.name, path: r.path, text: r.text }
-    setProgram(p)
-    setDirty(false)
-    return p
+    const createNew = !!copy && !program.path
+    try {
+      const r = await platform.saveProgram({ ...currentProgram(), createNew }, saveAs)
+      if (!r) return null
+      const p = { name: r.name, path: r.path, text: r.text }
+      setProgram((current) => ({ ...p, text: current.text }))
+      setSavedText(p.text)
+      return p
+    } catch {
+      window.alert(createNew ? '程序未保存，请选择一个尚不存在的新文件。' : '程序保存失败，请检查路径和写入权限。')
+      return null
+    }
   }
   /** The MDI keys only type in EDIT, as on the control: elsewhere the screen asks for it for a moment. */
   function askEdit() {
@@ -268,8 +331,9 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
     playback.pause()
     setMode('edit')
   }
-  function edited() {
-    setDirty(true)
+  function edited(text: string) {
+    invalidateRun()
+    setProgram((p) => ({ ...p, text }))
     setEditTick((n) => n + 1)
   }
   /** MEM: take the edited text and run it, like switching the control from EDIT to MEM. */
@@ -557,7 +621,8 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
         {/* Like the control: the modal state (F, S, T, active codes and cycle) above the running program */}
         {mode === 'mem' && modalArea && <CncModal move={shown} ended={programEnd?.code} />}
         {mode === 'edit' ? (
-          <ProgramEditor ref={editor} text={program.text} fontSize={fontSize} onEdit={edited} help={learn ? help : undefined} />
+          <ProgramEditor ref={editor} text={program.text} fontSize={fontSize} onEdit={edited} help={learn ? help : undefined}
+            onSaveNC={() => void save(false)} onSaveProject={() => void saveProject(false)} />
         ) : (
           <CodeView
             lines={lines}
@@ -568,7 +633,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
             fontSize={fontSize}
             state={runState}
             onZoom={changeFont}
-            onLineClick={jumpToLine}
+            onLineClick={layout === 'model' ? traceLine : jumpToLine}
             breakpoints={breakpoints}
             onToggleBreakpoint={toggleBreakpoint}
             help={learn ? help : undefined}
@@ -623,6 +688,8 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
           measuring={measuring}
           ortho={ortho}
           finished={display.finished}
+          traceMoves={highlightedMoves}
+          onSurface={layout === 'model' && !stale && !busy ? tracePoint : undefined}
           highlight={highlightOp ? { first: highlightOp.first, last: highlightOp.last } : null}
         />
       )}
@@ -660,7 +727,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
         <span><i style={{ borderColor: PATH_COLORS.rapid }} />{t('legend.rapid')}</span>
       </div>
       {mode === 'edit' && <div className="edit-note">{t('view.editNote')}</div>}
-      {busy && <div className="busy-note">{t('sim.running')}</div>}
+      {(busy || stale) && <div className="busy-note" role="status">{stale ? '旧结果已过期 · 等待重新计算' : t('sim.running')}</div>}
       {exercise && (
         <ExerciseCard
           exercise={exercise.exercise}
@@ -682,7 +749,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
       playing={playing}
       speed={speed}
       disabled={!result?.moves.length}
-      runDisabled={mode === 'edit'}
+      runDisabled={mode === 'edit' || busy || stale}
       onSeek={seek}
       onTogglePlay={togglePlay}
       onStep={step}
@@ -699,6 +766,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
       bare={bare}
       issues={cfg.issues}
       diagnostics={diagnostics}
+      lines={lines}
       collisions={collisions}
       chuckCollisions={chuckCollisions}
       onDiagnostic={jumpToDiagnostic}
@@ -710,8 +778,54 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
     <div className={`workspace ${active ? 'active' : ''}`} hidden={!active}>
       {
         layout === 'model' ? (
-          <main className="model-layout" style={{ '--code-w': `${codeWidth}px` } as CSSProperties}>
-            <aside className="model-left">
+          <main className="wb" data-index={index} data-playing={playing} data-stale={stale || busy} style={{ '--code-w': `${codeWidth}px` } as CSSProperties}>
+            <nav className="wb-bar" aria-label="工作台布局">
+              {([['code', '程序'], ['view', '工件'], ['side', '侧栏'], ['time', '时间轴']] as const).map(([id, label]) =>
+                <button key={id} aria-pressed={!hidden[id]} onClick={() => setHidden(h => ({ ...h, [id]: !h[id] }))}>{label}</button>)}
+              <button onClick={() => { resetWidth(); setHidden({ code: false, view: false, side: false, time: false }) }}>复位布局</button>
+              <span className="wb-spacer" />
+              {stale ? <strong>旧结果已过期</strong> : <span>{index + 1} / {moves.length} 段</span>}
+              <button className={messageCount ? 'wb-alert' : ''} onClick={() => reveal('diagnostics')}>诊断 {messageCount}</button>
+            </nav>
+            <div className="wb-body">
+              <aside className="wb-code" hidden={hidden.code}>{programPanel(true)}</aside>
+              {!hidden.code && <div className="splitter" role="separator" aria-orientation="vertical" aria-label={t('layout.resize')} title={t('layout.resize')} onPointerDown={(e) => startResize(e, 1)} />}
+              <section className="panel view" hidden={hidden.view}>
+                <AlarmLine alarm={stoppedBy} onGo={jumpToDiagnostic} />
+                {stage}
+              </section>
+              <aside className="wb-sidebar panel" hidden={hidden.side}>
+                <nav className="wb-tabs">
+                  {([['status','状态'],['job','工程'],['trace','追踪'],['diagnostics','诊断']] as const).map(([id,label]) =>
+                    <button key={id} aria-pressed={side === id} onClick={() => reveal(id)}>{label}</button>)}
+                </nav>
+                <div className="wb-scroll" hidden={side !== 'status'}>
+                  <div className="wb-readout">
+                    <div className="wb-row"><strong>{lathe ? '车削' : '铣削'}</strong><span>{programEnd?.code ?? (playing ? '运行' : atReset ? '待机' : '保持')}</span></div>
+                    <table><thead><tr><th>轴</th><th>工件坐标</th><th>机床坐标</th></tr></thead>
+                      <tbody>{shownAxes.map(ax => <tr key={ax}><th>{ax}</th>
+                        <td>{position?.[ax as keyof typeof position]?.toFixed(3) ?? '—'}</td>
+                        <td>{machinePosition?.[ax as keyof typeof machinePosition]?.toFixed(3) ?? '—'}</td></tr>)}</tbody>
+                    </table>
+                    <div>T{move?.state.tool ?? '—'} · {toolNames.get(move?.state.tool ?? 0)}</div>
+                    <div>F {shown?.state.feed ?? 0} · S {shown?.state.spindleSpeed ?? 0}</div>
+                  </div>
+                  <div className="wb-rates">
+                    {([['feed','进给'],['rapid','快移'],['spindle','主轴']] as const).map(([key,label]) => <label key={key}>{label}倍率
+                      <input type="range" min={key === 'spindle' ? 50 : 10} max={key === 'rapid' ? 100 : key === 'spindle' ? 120 : 150} step={key === 'rapid' ? 5 : 10} value={panel[key]} onChange={e => changePanel({ [key]: Number(e.target.value) })} />
+                      <output>{panel[key]}%</output></label>)}
+                  </div>
+                  <p className="wb-guide">点选程序行查看各次执行。点选加工表面追踪材料去除记录。</p>
+                </div>
+                {side === 'trace' && <div className="wb-scroll"><TracePanel source={program.path || program.name} lines={lines} moves={moves} index={index} choice={trace}
+                  select={(k, isolate) => {
+                    if (mode === 'edit' || stale || busy) return
+                    setTrace(prev => ({ ...prev, line: moves[k]?.line ?? -1, focus: k }))
+                    if (isolate) playback.runMove(k)
+                    else seekMove(k)
+                  }} clear={() => setTrace(null)} /></div>}
+                {side === 'diagnostics' && <div className="wb-scroll tree-messages">{stale || busy ? <p>旧结果已过期，等待重新计算</p> : messages(true)}</div>}
+                <div className="wb-scroll" hidden={side !== 'job'}>
               <FeatureTree
                 program={program.name}
                 machine={machineText(machine?.name ?? '', lang)}
@@ -733,18 +847,16 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
                 onOperation={(k) => {
                   const op = ops[k]
                   if (!op) return
+                  setTrace(null)
                   setSelectedOp(k === selectedOp ? -1 : k)
                   seek(op.start + 1e-6)
                 }}
               />
-              {programPanel(true)}
-            </aside>
-            <div className="splitter" role="separator" aria-orientation="vertical" aria-label={t('layout.resize')} title={t('layout.resize')} onPointerDown={(e) => startResize(e, 1)} />
-            <section className="panel view">
-              <AlarmLine alarm={stoppedBy} onGo={jumpToDiagnostic} />
-              {stage}
-              {playerBar(false)}
-            </section>
+                </div>
+              </aside>
+              {hidden.view && hidden.code && hidden.side && <button className="btn" onClick={() => setHidden(h => ({ ...h, view: false }))}>展开工件视图</button>}
+            </div>
+            <footer className="wb-player" hidden={hidden.time}>{playerBar(false)}</footer>
           </main>
         ) : (
           // Machine screen: the control's display with its soft keys and MDI keys, over the operator panel

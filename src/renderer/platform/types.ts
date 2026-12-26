@@ -1,6 +1,7 @@
-import type { MenuCommand, OpenedFile, RecentItem } from '../../preload/api'
+import type { MenuCommand, OpenedFile, RecentItem, RecoveryApi } from '../../preload/api'
 
 export interface SaveProjectInput {
+  createNew?: boolean
   /** Project fields except the program, which each platform stores its own way. */
   project: Record<string, unknown>
   /** Current project file (or download name), or null for a new one. */
@@ -13,6 +14,7 @@ export interface SaveProjectInput {
  * or the browser (server mode: file picker, downloads, localStorage). The UI only talks to this.
  */
 export interface Platform {
+  recovery?: RecoveryApi
   /** Native menus and files on disk. False in the browser, which shows its own File buttons. */
   desktop: boolean
   /** "darwin", "win32"… on the desktop; '' in the browser. */

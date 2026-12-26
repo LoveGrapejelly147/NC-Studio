@@ -79,6 +79,10 @@ export type PlaneElement =
   | { type: 'arc'; p0: Vec2; p1: Vec2; center: Vec2; radius: number; cw: boolean; sweep: number }
 
 export interface Move {
+  /** Zero-based call-site lines from the outermost program to the current one. */
+  callPath?: readonly number[]
+  /** Number of times the interpreter reached this source block in this execution. */
+  iteration?: number
   kind: MoveKind
   line: number
   /** Sampled points of the programmed path, in world coordinates. */

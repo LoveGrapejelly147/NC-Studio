@@ -6,6 +6,7 @@ interface State {
   timeline: Timeline | null
   time: number
   playing: boolean
+  isolate?: number
 }
 
 const STOPPED: State = { timeline: null, time: 0, playing: false }
@@ -46,7 +47,9 @@ export function usePlayback({ speed, singleBlock, optionalStop, breakpoints }: P
       setState((s) => {
         if (!s.playing || !s.timeline) return s
         const total = s.timeline.total
-        const limit = Math.min(nextStop(stops, s.time, total), singleBlock ? blockEnd(s.timeline, s.time) : total)
+        const limit = s.isolate === undefined
+          ? Math.min(nextStop(stops, s.time, total), singleBlock ? blockEnd(s.timeline, s.time) : total)
+          : Math.max(s.time, (s.timeline.cumulative[s.isolate + 1] ?? total) - 1e-6)
         const t = Math.min(limit, s.time + dt * speed)
         return { ...s, time: t, playing: t < limit - 1e-12 }
       })
@@ -69,15 +72,21 @@ export function usePlayback({ speed, singleBlock, optionalStop, breakpoints }: P
       }),
     []
   )
+  const runMove = useCallback((k: number) => {
+    setState((s) => {
+      if (!s.timeline?.result.moves[k]) return s
+      return { ...s, isolate: k, playing: true, time: s.timeline.cumulative[k] ?? 0 }
+    })
+  }, [])
   const seek = useCallback((t: number) => {
-    setState((s) => ({ ...s, playing: false, time: Math.max(0, Math.min(s.timeline?.total ?? 0, t)) }))
+    setState((s) => ({ ...s, isolate: undefined, playing: false, time: Math.max(0, Math.min(s.timeline?.total ?? 0, t)) }))
   }, [])
   /** Shows move k just finished. A hair before its end: exactly at the end the next move would be current. */
   const seekMove = useCallback((k: number) => {
     setState((s) => {
       const end = s.timeline?.cumulative[k + 1] ?? 0
       const start = s.timeline?.cumulative[k] ?? 0
-      return { ...s, playing: false, time: Math.max(start, end - 1e-6) }
+      return { ...s, isolate: undefined, playing: false, time: Math.max(start, end - 1e-6) }
     })
   }, [])
   function step(dir: -1 | 1) {
@@ -90,7 +99,7 @@ export function usePlayback({ speed, singleBlock, optionalStop, breakpoints }: P
   }
   /** Cycle start / feed hold; playing from the end starts over. */
   const togglePlay = useCallback(() => {
-    setState((s) => (s.playing ? { ...s, playing: false } : { ...s, playing: true, time: s.time >= (s.timeline?.total ?? 0) ? 0 : s.time }))
+    setState((s) => (s.playing ? { ...s, playing: false } : { ...s, isolate: undefined, playing: true, time: s.time >= (s.timeline?.total ?? 0) ? 0 : s.time }))
   }, [])
   // Clicking a line starts from its next execution (loops run the same line many times):
   // the tool goes to the start of that move, so Play runs that block first.
@@ -103,9 +112,9 @@ export function usePlayback({ speed, singleBlock, optionalStop, breakpoints }: P
       const current = s.time <= 0 && !s.playing ? -1 : moveAt(s.timeline, s.time)
       const next = hits.find((h) => h > current) ?? hits[0] ?? 0
       // A hair past the start, so the block counts as the current one and not as RESET
-      return { ...s, playing: false, time: (s.timeline.cumulative[next] ?? 0) + 1e-6 }
+      return { ...s, isolate: undefined, playing: false, time: (s.timeline.cumulative[next] ?? 0) + 1e-6 }
     })
   }, [])
 
-  return { timeline, time, playing, atReset, index, fraction, runState, ended, load, clear, pause, retime, seek, seekMove, step, togglePlay, jumpToLine }
+  return { timeline, time, playing, atReset, index, fraction, runState, ended, load, clear, pause, retime, seek, seekMove, runMove, step, togglePlay, jumpToLine }
 }

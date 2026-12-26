@@ -482,6 +482,9 @@ export function simulate(input: SimulationInput): SimulationResult {
     if (kind === 'feed' && !latheControl && hasLengthComp && st.tool > 0 && st.lengthComp === null)
       diag('warning', 'length-comp-off', { tool: st.tool, length: Math.round((gaugeOf(st.tool) ?? 0) * 1000) / 1000 }, `lc${st.tool}`)
     const m: Move = { kind, line, points: applyTipShift(points), toolRadius: toolRadius(), durationS, ...snapshot(), ...extra, ...(threadMove && kind === 'feed' ? { thread: true } : {}) }
+    if (calls.length) m.callPath = calls.map((call) => blocks[call.ret - 1]?.line ?? -1)
+    const iteration = executionCounts.get(pc)
+    if (iteration && iteration > 1) m.iteration = iteration
     moves.push(m)
     if (moves.length > maxMoves) fatal('too-many-moves', { max: maxMoves })
     return m
@@ -666,6 +669,7 @@ export function simulate(input: SimulationInput): SimulationResult {
   type Flow = 'jump' | 'call' | 'return' | 'end' | null
   const calls: { ret: number; count: number; start: number; macro: boolean }[] = []
   let pc = 0
+  const executionCounts = new Map<number, number>()
 
   type Words = Partial<Record<string, number>>
   /** What a block's G codes ask for beyond the modal state they set. */
@@ -1781,6 +1785,7 @@ export function simulate(input: SimulationInput): SimulationResult {
       if (++steps > maxBlocks) fatal('endless-loop', { max: maxBlocks })
       let b = blocks[pc] as Block
       line = b.line
+      executionCounts.set(pc, (executionCounts.get(pc) ?? 0) + 1)
       if (b.programNumber !== undefined) {
         if (calls.length === 0 && pc !== mainStart) {
           diag('info', 'main-ended-without-m30')

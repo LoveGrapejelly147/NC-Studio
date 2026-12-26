@@ -9,7 +9,8 @@ import { parseOpenedFile, parseSaveProjectRequest } from './ipcInput'
 import { deleteLibrary, listLibraries, saveLibrary } from './libraries'
 import { addRecent, hasRecent, listRecent, loadRecent, removeRecent } from './recent'
 import { setValidationLanguage } from '../core/config/load'
-import { readProgramText, writeProgramText } from './programText'
+import { readProgramFile, writeProgramText } from './programText'
+import { createRecoveryStore } from './recovery'
 import { createTrustedPaths } from './trustedPaths'
 
 app.commandLine.appendSwitch('disable-background-networking')
@@ -26,6 +27,7 @@ let language: Language = DEFAULT_LANGUAGE
 /** The window reports unsaved program changes, so closing it can ask first. */
 let dirty = false
 const trusted = createTrustedPaths(hasRecent)
+const drafts = createRecoveryStore(join(app.getPath('userData'), 'recovery'))
 
 const t = (key: MessageKey, params?: Params) => translate(language, key, params)
 
@@ -136,7 +138,7 @@ function sendCommand(win: Electron.BaseWindow | undefined, command: MenuCommand)
 
 async function saveProgram(win: BrowserWindow | undefined, file: OpenedFile, saveAs: boolean): Promise<OpenedFile | null> {
   let path = file.path
-  if (saveAs || !trusted.has(path) || !existsSync(dirname(path))) {
+  if (file.createNew || saveAs || !trusted.has(path) || !existsSync(dirname(path))) {
     const opts = {
       title: t('dialog.saveProgram'),
       defaultPath: isAbsolute(path) ? path : file.name,
@@ -149,7 +151,7 @@ async function saveProgram(win: BrowserWindow | undefined, file: OpenedFile, sav
     if (r.canceled || !r.filePath) return null
     path = r.filePath
   }
-  await writeProgramText(path, file.text, file.path)
+  await writeProgramText(path, file.text, file.path, file.createNew)
   trusted.grant(path)
   addRecent(path)
   recentChanged()
@@ -199,7 +201,7 @@ async function readProgram(path: string): Promise<OpenedFile | null> {
   trusted.grant(path)
   addRecent(path)
   recentChanged()
-  if (extname(path).toLowerCase() !== `.${PROJECT_EXTENSION}`) return { name: basename(path), path, text: await readProgramText(path) }
+  if (extname(path).toLowerCase() !== `.${PROJECT_EXTENSION}`) return { name: basename(path), path, ...await readProgramFile(path) }
 
   // Project: the renderer validates it; here only its program path is needed
   const projectText = await readFile(path, 'utf8')
@@ -215,14 +217,14 @@ async function readProgram(path: string): Promise<OpenedFile | null> {
   return {
     name: program ? basename(program) : basename(path),
     path: program,
-    text: found ? await readProgramText(program) : '',
+    ...(found ? await readProgramFile(program) : { text: '' }),
     project: { path, text: projectText, programMissing: !found }
   }
 }
 
 async function saveProject(win: BrowserWindow | undefined, req: SaveProjectRequest, saveAs: boolean): Promise<string | null> {
   let path = req.projectPath
-  if (saveAs || !trusted.has(path)) {
+  if (req.createNew || saveAs || !trusted.has(path)) {
     const opts = {
       title: t('dialog.saveProject'),
       defaultPath: join(dirname(req.programPath), `${basename(req.programPath, extname(req.programPath))}.${PROJECT_EXTENSION}`),
@@ -234,7 +236,8 @@ async function saveProject(win: BrowserWindow | undefined, req: SaveProjectReque
   }
   // Relative with "/" so the project keeps working when the folder moves or opens on another OS
   const program = relative(dirname(path), req.programPath).split(sep).join('/')
-  await writeFile(path, `${JSON.stringify({ ...req.project, program }, null, 2)}\n`, 'utf8')
+  if (resolve(path).toLowerCase() === resolve(req.programPath).toLowerCase()) throw new Error('工程与 NC 文件不能使用同一路径')
+  await writeFile(path, `${JSON.stringify({ ...req.project, program }, null, 2)}\n`, { encoding: 'utf8', flag: req.createNew ? 'wx' : 'w' })
   trusted.grant(path)
   addRecent(path)
   recentChanged()
@@ -312,8 +315,12 @@ function createWindow(): BrowserWindow {
       defaultId: 1,
       cancelId: 1
     })
-    if (choice === 0) dirty = false
-    else e.preventDefault()
+    e.preventDefault()
+    if (choice === 0) {
+      dirty = false
+      // Only the drafts touched by this run. Deferred recovery files stay intact.
+      void drafts.discardActive().finally(() => win.destroy()).catch(() => undefined)
+    }
   })
 
   // electron-vite sets ELECTRON_RENDERER_URL in dev mode (Vite server with hot reload).
@@ -327,6 +334,9 @@ ipcMain.handle(CHANNELS.setLanguage, (_e, lang: unknown) => {
   if (isLanguage(lang)) applyLanguage(lang)
 })
 
+ipcMain.handle(CHANNELS.listDrafts, () => drafts.list())
+ipcMain.handle(CHANNELS.saveDraft, (_e, draft: unknown) => drafts.save(draft))
+ipcMain.handle(CHANNELS.discardDraft, (_e, id: unknown) => drafts.discard(id))
 ipcMain.handle(CHANNELS.openFile, (e) => chooseProgram(BrowserWindow.fromWebContents(e.sender) ?? undefined))
 ipcMain.handle(CHANNELS.saveFile, (e, value: unknown, saveAs: unknown) => {
   const file = parseOpenedFile(value)

@@ -3,12 +3,13 @@ import type { OpenedFile, SaveProjectRequest } from '../preload/api'
 
 // Arguments of the IPC handlers come from the window: their types are a promise, not a guarantee.
 
-const OpenedFileInput = z.object({ name: z.string(), path: z.string(), text: z.string() })
+const OpenedFileInput = z.object({ name: z.string(), path: z.string(), text: z.string(), createNew: z.boolean().optional() })
 
 const SaveProjectInput = z.object({
   project: z.record(z.string(), z.unknown()),
   projectPath: z.string(),
-  programPath: z.string()
+  programPath: z.string(),
+  createNew: z.boolean().optional()
 })
 
 /** The program to save, or null if the window sent something else. */

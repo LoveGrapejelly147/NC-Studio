@@ -1,0 +1,16 @@
+.modal.encoding-preview, .modal.recovery-list { width: min(650px, 100%); min-height: 0; }
+.document-scroll { overflow: auto; overflow-wrap: anywhere; padding: 14px; display: grid; gap: 12px; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+.document-scroll p { margin: 0; }
+.document-scroll pre { margin: 0; background: #0c1924; color: #deebf2; padding: 12px; overflow: auto; max-height: 36vh; font: 14px/1.65 var(--f-mono); }
+.document-scroll article { padding: 12px; border: 1px solid var(--line); border-radius: 5px; }
+.document-scroll time { margin-left: 12px; color: var(--muted); }
+.recovery-buttons, .editor-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.recovery-buttons { margin-top: 10px; }
+.editor-actions { background: #132937; gap: 4px; padding: 4px; font: 12px/1.4 var(--f-ui); }
+.editor-actions button { color: #e6f3fc; border: 1px solid #455f74; border-radius: 3px; background: #203d50; font: inherit; padding: 3px 5px; cursor: pointer; }
+.editor-actions button:hover, .editor-actions button:focus-visible { background: #395f78; }
+.cnc-editor .cm-panels { max-height: 60%; overflow: auto; }
+.cnc-editor .cm-search input.cm-textfield { max-width: calc(100% - 35px); }
+.cnc-editor .cm-search label { white-space: normal; }
+.cnc-editor .cm-search .cm-button { font: inherit; white-space: normal; }
+.cnc-editor .cm-search button[name="close"] { font-size: 18px; color: white; }

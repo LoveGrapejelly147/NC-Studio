@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo, undo } from '@codemirror/commands'
 import { HighlightStyle, StreamLanguage, syntaxHighlighting, type StringStream } from '@codemirror/language'
-import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
+import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState } from '@codemirror/state'
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, hoverTooltip, keymap, lineNumbers } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
@@ -9,6 +9,8 @@ import { editorPhrasesZh } from '@i18n/editorPhrases'
 import { useI18n } from '../i18n'
 import { HELP_TOKEN } from '../help'
 import { upperOutsideComments } from '../editing'
+import { preserveLineEndings, programText } from '../lineEndings'
+import './documentTools.css'
 
 export interface EditorHandle {
   getText: () => string
@@ -30,8 +32,9 @@ function inCommentAt(state: EditorState, pos: number): boolean {
 interface Props {
   text: string
   fontSize: number
-  /** Called once per edit; the text itself is read with getText() when needed. */
-  onEdit: () => void
+  onEdit: (text: string) => void
+  onSaveNC?: () => void
+  onSaveProject?: () => void
   ref?: Ref<EditorHandle>
   /** Learning mode: help for the G/M code, variable or macro word under the mouse. */
   help?: (word: string) => string | undefined
@@ -93,7 +96,7 @@ const theme = EditorView.theme(
 )
 
 /** EDIT mode: the program as an editable text, styled like the control's edit screen. */
-export function ProgramEditor({ text, fontSize, onEdit, ref, help }: Props) {
+export function ProgramEditor({ text, fontSize, onEdit, ref, help, onSaveNC, onSaveProject }: Props) {
   const { lang } = useI18n()
   const [language] = useState(() => new Compartment())
   const phrases = lang === 'zh-CN' ? chinesePhrases : defaultPhrases
@@ -112,7 +115,7 @@ export function ProgramEditor({ text, fontSize, onEdit, ref, help }: Props) {
   useImperativeHandle(
     ref,
     () => ({
-      getText: () => view.current?.state.doc.toString() ?? text,
+      getText: () => view.current ? programText(view.current.state) : text,
       insert: (s: string) => {
         const v = view.current
         if (!v) return
@@ -157,6 +160,7 @@ export function ProgramEditor({ text, fontSize, onEdit, ref, help }: Props) {
           highlightActiveLineGutter(),
           highlightActiveLine(),
           drawSelection(),
+          preserveLineEndings(text),
           history(),
           language.of(phrases),
           search({ top: true }),
@@ -199,7 +203,7 @@ export function ProgramEditor({ text, fontSize, onEdit, ref, help }: Props) {
           theme,
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) onEditRef.current()
+            if (u.docChanged) onEditRef.current(programText(u.state))
           })
         ]
       })
@@ -219,5 +223,22 @@ export function ProgramEditor({ text, fontSize, onEdit, ref, help }: Props) {
     if (v && language.get(v.state) !== phrases) v.dispatch({ effects: language.reconfigure(phrases) })
   }, [language, phrases])
 
-  return <div className="cnc-editor" ref={box} style={{ fontSize }} />
+  const zh = lang === 'zh-CN'
+  const run = (command: typeof undo) => {
+    if (!view.current) return
+    command(view.current)
+    view.current.focus()
+  }
+  return (
+    <>
+      <div className="editor-actions">
+        <button type="button" title="Ctrl+F" onClick={() => view.current && openSearchPanel(view.current)}>{zh ? '查找' : 'Find'}</button>
+        <button type="button" title="Ctrl+Z" onClick={() => run(undo)}>{zh ? '撤销' : 'Undo'}</button>
+        <button type="button" title="Ctrl+Y" onClick={() => run(redo)}>{zh ? '重做' : 'Redo'}</button>
+        {onSaveNC && <button type="button" title="Ctrl+S" onClick={onSaveNC}>{zh ? '保存 NC' : 'Save NC'}</button>}
+        {onSaveProject && <button type="button" title="Ctrl+Alt+S" onClick={onSaveProject}>{zh ? '保存工程' : 'Save project'}</button>}
+      </div>
+      <div className="cnc-editor" ref={box} style={{ fontSize }} />
+    </>
+  )
 }

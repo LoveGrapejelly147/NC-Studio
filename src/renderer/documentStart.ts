@@ -2,10 +2,17 @@ import { programTemplate, type Exercise, type ProgramKind, type Project, type Te
 import type { BundledConfigs, Program } from './types'
 import { defaultSetup, offsetsFor, setupFromProject, type Setup } from './project'
 
+/** Sources are shown for reference only, never used as writable program or project paths. */
+export interface CopySource {
+  source: string
+  projectSource: string
+  draftId?: string
+}
+
 /** What a new tab opens: everything the document needs is decided before it is created. */
 export type DocInit =
-  | { kind: 'project'; program: Program; project: Project; projectPath: string }
-  | { kind: 'program'; program: Program; machineId: string; controlId: string; library: ToolLibrary | null }
+  | { kind: 'project'; program: Program; project: Project; projectPath: string; copy?: CopySource }
+  | { kind: 'program'; program: Program; machineId: string; controlId: string; library: ToolLibrary | null; copy?: CopySource }
   | { kind: 'new'; machineId: string; controlId: string; programKind: ProgramKind; number: number }
   | { kind: 'exercise'; id: string }
 
@@ -31,14 +38,14 @@ export function documentStart(init: DocInit, cfg: BundledConfigs, exercises: rea
   if (init.kind === 'project') {
     const m = cfg.machines.find((x) => x.id === init.project.machine) ?? cfg.machines[0]
     const c = cfg.controls.find((x) => x.id === init.project.control) ?? cfg.controls.find((x) => x.id === m?.defaultControl)
-    return { program: init.program, machineId: m?.id ?? '', controlId: c?.id ?? '', setup: setupFromProject(init.project, m, cfg.libraries), projectPath: init.projectPath, mode: 'mem', dirty: false, exercise: null }
+    return { program: init.program, machineId: m?.id ?? '', controlId: c?.id ?? '', setup: setupFromProject(init.project, m, cfg.libraries), projectPath: init.projectPath || null, mode: init.copy ? 'edit' : 'mem', dirty: !!init.copy, exercise: null }
   }
   if (init.kind === 'program') {
     const m = cfg.machines.find((x) => x.id === init.machineId)
     const base = defaultSetup(m, cfg.libraries)
     const tools = init.library ?? base.tools
     const setup = { ...base, tools, toolOffsets: offsetsFor(tools, m) }
-    return { program: init.program, machineId: init.machineId, controlId: init.controlId, setup, projectPath: null, mode: 'mem', dirty: false, exercise: null }
+    return { program: init.program, machineId: init.machineId, controlId: init.controlId, setup, projectPath: null, mode: init.copy ? 'edit' : 'mem', dirty: !!init.copy, exercise: null }
   }
   if (init.kind === 'new') {
     const m = cfg.machines.find((x) => x.id === init.machineId)

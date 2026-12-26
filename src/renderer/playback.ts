@@ -63,8 +63,11 @@ export function moveAt(tl: Timeline, time: number): number {
 
 export function fractionOf(tl: Timeline, index: number, time: number): number {
   const m = tl.result.moves[index]
-  if (!m || m.durationS <= 0) return 1
-  return Math.min(1, Math.max(0, (time - (tl.cumulative[index] ?? 0)) / m.durationS))
+  const start = tl.cumulative[index] ?? 0
+  const duration = (tl.cumulative[index + 1] ?? start) - start
+  if (!m || duration <= 0) return 1
+  const elapsed = time - start
+  return elapsed >= duration - 1.01e-6 ? 1 : Math.max(0, elapsed / duration)
 }
 
 /** Point along the move's path (tool center when compensated) at a fraction of it. */

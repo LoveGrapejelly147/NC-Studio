@@ -5,12 +5,14 @@ import type { Platform } from './types'
 export function electronPlatform(api: CncApi): Platform {
   return {
     desktop: true,
+    recovery: api.recovery,
     os: api.platform,
     openFile: () => api.openFile(),
     saveProgram: (file, saveAs) =>
       // The example and new programs have no file yet: always ask where to save
       api.saveFile(file, saveAs || !file.path || file.path.startsWith('example:')),
-    saveProject: ({ project, projectPath, program }, saveAs) => api.saveProject({ project, projectPath: saveAs ? '' : (projectPath ?? ''), programPath: program.path }, saveAs),
+    saveProject: ({ project, projectPath, program, createNew }, saveAs) =>
+      api.saveProject({ project, projectPath: saveAs ? '' : (projectPath ?? ''), programPath: program.path, ...(createNew ? { createNew } : {}) }, saveAs),
     projectNeedsProgramFile: true,
     libraries: {
       list: () => api.listLibraries(),

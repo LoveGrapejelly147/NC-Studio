@@ -44,7 +44,7 @@ export interface ParsedProgram {
 export function parseProgram(text: string, commentStyle: Control['dialect']['comment']): ParsedProgram {
   const blocks: Block[] = []
   const programs = new Map<number, number>()
-  const lines = text.replace(/\r/g, '').split('\n')
+  const lines = text.split(/\r\n?|\n/)
   const layout: FileLayout = {
     startPercent: false,
     endPercent: false,

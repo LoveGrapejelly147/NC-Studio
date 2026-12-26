@@ -7,6 +7,7 @@ import '@fontsource/share-tech-mono/latin-400.css'
 import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './styles.css'
+import './workbench.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('#root element not found')
