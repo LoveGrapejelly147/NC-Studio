@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Problemas já relatados · Known problems
-    url: https://github.com/ismael-figueiredo/cnc-simulator/issues?q=is%3Aissue
-    about: Veja se o problema já foi relatado antes de abrir um novo. Check whether it was already reported.
+  - name: 查看已知问题
+    url: https://github.com/LoveGrapejelly147/NC-Studio/issues
+    about: 提交前可先查询是否已有相同反馈。

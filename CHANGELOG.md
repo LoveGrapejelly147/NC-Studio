@@ -1,4 +1,13 @@
-# Changelog
+# NC Studio 版本记录
+
+## 0.5.0 · 2026-12-26
+
+- 加入阶梯轴和板件通槽课堂、题目版本管理、独立考核与离线评分。
+- 从实测尺寸定位 NC 程序行、刀具与偏置，支持在副本上分别还原因素。
+- 改进中文首页和复盘页，保留 R2 的安装路径确认与已有文件保护。
+- 本项目版本号独立于上游。以下为原版 CNC Simulator 的历史记录。
+
+## Upstream changelog
 
 Cada versão em português e inglês. · Each version in Portuguese and English.
 
