@@ -1,3 +1,4 @@
+import {profile,targets} from '../../core/compat/profiles'
 import { isLathe, type Control, type Machine, type ToolLibrary } from '@core/index'
 import { machineText } from '@i18n/machineText'
 import { useI18n } from '../i18n'
@@ -52,8 +53,10 @@ export function SetupPicker({ machines, controls, libraries, value, onChange }: 
           {controls
             .filter((c) => c.machineType === kind)
             .map((c) => (
-              <option key={c.id} value={c.id}>{machineText(c.name, lang)}</option>
+              <option key={c.id} value={c.id}>{machineText(c.name, lang)} · {profile(c).codeSystem} · V0.5 教学版</option>
             ))}
+          {targets.filter(t=>t.purpose===(kind==='lathe'?'lathe':'machining-center')).map(t=>
+            <option disabled key={t.id} value={t.id}>{t.label} · 待核实软件和选件</option>)}
         </select>
       </label>
       {libraries && (

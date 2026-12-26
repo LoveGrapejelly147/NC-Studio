@@ -148,7 +148,7 @@ const code = <T extends z.ZodType>(fn: T) => z.object({ function: fn, descriptio
 export const ControlSchema = z.object({
   id: z.string(),
   name: z.string(),
-  family: z.enum(['fanuc', 'haas', 'siemens', 'heidenhain', 'mazak', 'mitsubishi', 'linuxcnc', 'grbl', 'generic']),
+  family: z.enum(['fanuc', 'haas', 'siemens', 'heidenhain', 'mazak', 'mitsubishi', 'linuxcnc', 'grbl', 'generic', 'gsk', 'hnc']),
   machineType: z.enum(['lathe', 'mill']),
   dialect: z.object({
     /** Fanuc lathe: A (U/W, G98/G99) or B (G90/G91, G94/G95). Mills use "M". */

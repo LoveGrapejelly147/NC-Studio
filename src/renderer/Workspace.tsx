@@ -1,3 +1,7 @@
+import {Compare,ReadOnly,title as configTitle,type Request} from './compat/Compare'
+import {digest} from '../core/compat/digest'
+import {bind,profile} from '../core/compat/profiles'
+import {identify} from './lessons/locate'
 import {
   useCallback,
   useEffect,
@@ -122,6 +126,7 @@ export interface WorkspaceHandle {
 }
 
 interface Props {
+  onCopy:(init:DocInit)=>void
   init: DocInit
   cfg: BundledConfigs
   /** Only the tab in front draws the 3D view, plays and takes keys. */
@@ -136,14 +141,21 @@ interface Props {
 }
 
 /** One open document: its program, machine, setup and simulation, shown in the machine or 3D model layout. */
-export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, onState, ref }: Props) {
+export function Workspace(props:Props){
+  const {t}=useI18n()
+  const [start]=useState(()=>documentStart(props.init,props.cfg,EXERCISES,templateTexts(t)))
+  const announce=props.onState
+  useEffect(()=>{
+    if(start.problem)announce({title:'只读 · '+start.program.name,dirty:false,kind:'project'})
+  },[start,announce])
+  return start.problem?<ReadOnly {...props} start={start}/>:<WorkDocument {...props} start={start}/>
+}
+function WorkDocument({ init, cfg, active, layout, learn, onLearn, onHelp, onState, ref, onCopy, start }: Props & {start:ReturnType<typeof documentStart>}) {
   const { lang, t, l } = useI18n()
   const platform = usePlatform()
   // Everything the document starts with comes from what was opened
-  const [start] = useState(() => documentStart(init, cfg, EXERCISES, templateTexts(t)))
-  const [machineId, setMachineId] = useState(start.machineId)
-  const machine = cfg.machines.find((m) => m.id === machineId) ?? cfg.machines[0]
-  const [controlId, setControlId] = useState(start.controlId)
+  const {machineId,controlId}=start
+  const machine = cfg.machines.find((m) => m.id === machineId)
   const control = cfg.controls.find((c) => c.id === controlId)
   const [program, setProgram] = useState<Program>(start.program)
   // EDIT: the text is in CodeMirror (read it with editor.current.getText()); MEM: read-only run screen
@@ -158,14 +170,20 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   /** The .cncsim file the setup came from, or null for a program opened alone. */
   const [projectPath, setProjectPath] = useState<string | null>(start.projectPath)
   const copy = 'copy' in init ? init.copy : undefined
-  const draft = useDocumentDraft(platform.recovery, program, copy, machineId, controlId, setup, projectPath, textDirty)
+  const original=init.kind==='project'?init.project.binding:undefined
+  const [entry]=useState(()=>original??(machine&&control?bind(machine,control):undefined))
+  const [panel, setPanel] = useState<PanelState>({ singleBlock: false, optionalStop: false, blockSkip: entry?.skip??false, feed: 100, rapid: 100, spindle: 100 })
+  const binding=useMemo(()=>entry?{...entry,skip:panel.blockSkip}:undefined,[entry,panel.blockSkip])
+  const savedBinding=original||init.kind==='new'||init.kind==='program'?binding:undefined
+  const [preview,setPreview]=useState<{src:Request;dest:Request}>()
+  const [runId,setRunId]=useState('')
+  const draft = useDocumentDraft(platform.recovery, program, copy, machineId, controlId, setup, projectPath, textDirty,savedBinding)
   const dirty = draft.dirty
   // One worker for the tab's lifetime: closing the tab stops it
   const [simulator] = useState(createSimulator)
   useEffect(() => simulator.dispose, [simulator])
   const [busy, setBusy] = useState(false)
   // Operator panel: single block, M01, block delete and overrides, as on the machine
-  const [panel, setPanel] = useState<PanelState>({ singleBlock: false, optionalStop: false, blockSkip: false, feed: 100, rapid: 100, spindle: 100 })
   /** Lines where playback stops before running them. */
   const [breakpoints, setBreakpoints] = useState<ReadonlySet<number>>(() => new Set())
   const { fontSize, codeWidth, changeFont, startResize, resetWidth } = useCodePanel()
@@ -211,7 +229,9 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const { timeline: tl, time, playing, atReset, index, fraction, runState, ended, seek, seekMove, jumpToLine } = playback
   const rig = useInterlock(machineId, playback.pause, index)
   const classroom=useClassroom(init.kind==='project'&&!!init.classroom,index)
-  const snapshot:Snapshot={text:program.text,setup,machine:machineId,control:controlId,skip:panel.blockSkip}
+  const locked=classroom.active?.mode==='独立考核'
+  const inputRevision=useMemo(()=>digest([program.text,binding,setup]),[program.text,binding,setup])
+  const snapshot:Snapshot={inputRevision,runId,binding,file:program.name,text:program.text,setup,machine:machineId,control:controlId,skip:panel.blockSkip}
   function allowRun(full=true) {
     if (stale || busy || mode !== 'mem') return false
     const ok=rig.auto()
@@ -278,15 +298,18 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
       return
     }
     setBusy(true)
+    setStale(true)
+    setPartThumb(null)
     setTrace(null)
     setSelectedOp(-1)
     playback.pause()
     void simulator.run(input).then((result) => {
       setBusy(false)
+      setRunId(crypto.randomUUID())
       setStale(false)
       if (result.diagnostics.some(d => d.severity !== 'info')) reveal('diagnostics')
       playback.load(result, overridesOf(pn))
-    })
+    }).catch(()=>{setBusy(false);setStale(true);playback.clear();window.alert('计算失败，请检查程序和配置。')})
   }
   /** The program with the text being edited, if any. */
   function currentProgram(): Program {
@@ -303,7 +326,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   async function saveProject(saveAs: boolean) {
     const current = currentProgram()
     if (!machine || !control) return
-    const data = projectData(machine.id, control.id, setup)
+    const data = projectData(machine.id, control.id, setup,savedBinding)
     let p = current
     // On the desktop the project points to the program file, so a new or edited program is saved first
     if (platform.projectNeedsProgramFile && (textDirty || !p.path || p.path.startsWith('example:'))) {
@@ -311,7 +334,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
       if (!saved) return
       p = saved
     }
-    const createNew = !!copy && !projectPath
+    const createNew = !!(copy||original) && (!projectPath||saveAs)
     try {
       const path = await platform.saveProject({ project: data, projectPath, program: p, createNew }, saveAs)
       if (path) {
@@ -325,7 +348,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   }
   /** Saves the program; returns it with its new name and path, or null if cancelled. */
   async function save(saveAs: boolean): Promise<Program | null> {
-    const createNew = !!copy && !program.path
+    const createNew = !!(copy||original) && (!program.path||saveAs)
     try {
       const r = await platform.saveProgram({ ...currentProgram(), createNew }, saveAs)
       if (!r) return null
@@ -357,6 +380,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   /** EDIT, like on the control: a running program stops (it only runs in MEM). */
   function startEdit() {
     playback.pause()
+    if(mode!=='edit')classroom.record('编辑','EDIT · 程序键入',{ran:''})
     setMode('edit')
   }
   function edited(text: string) {
@@ -368,28 +392,33 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   function runMem() {
     const p = currentProgram()
     if (p !== program) setProgram(p)
-    if(classroom.active&&mode==='edit')classroom.record('程序重算',p.text.split(/\r?\n/).filter(s=>/^\s*(N10|G0?1\s*Z)/i.test(s)).join(' · ').slice(0,500),{ran:''})
+    if(classroom.active&&mode==='edit'){
+      let detail='待复核 · 源字不唯一'
+      try{
+        const source=identify(p.text,classroom.active.lesson.part)
+        detail=source.cuts.map(w=>'第 '+String(w.line)+' 行 '+w.raw).join(' · ')
+      }catch{ /* The teacher must resolve ambiguity. */ }
+      classroom.record('程序重算',detail,{ran:''})
+    }
+    if(mode!=='mem')classroom.record('自动','MEM · 重新计算',{ran:''})
     setMode('mem')
     simulateWith(p, machine, control)
   }
-  function changeMachine(id: string) {
-    const m = cfg.machines.find((x) => x.id === id)
-    const c = cfg.controls.find((x) => x.id === m?.defaultControl) ?? control
-    if(classroom.active){window.alert('请先完成或退出本次课堂。');return}
-    setMachineId(id)
-    if (teachingMachine(id)) reveal('lab')
-    if (c) setControlId(c.id)
-    // Another machine brings its own stock; tools stay unless the machine kind changes
-    // (lathe tools on a machining center make no sense, and the other way round)
-    const own = defaultSetup(m, cfg.libraries)
-    const sameKind = isLathe(m) === isLathe(machine)
-    const s = { ...setup, stock: own.stock, tools: sameKind ? setup.tools : own.tools, toolOffsets: sameKind ? setup.toolOffsets : own.toolOffsets }
-    setSetup(s)
-    simulateWith(currentProgram(), m, c, s)
+  function compare(m=machine,c=control){
+    if(locked||!machine||!control||!m||!c)return
+    const p=currentProgram()
+    const src={program:p,machine,control,setup}
+    const dest={program:p,machine:m,control:c,setup:m.id===machine.id?setup:defaultSetup(m,cfg.libraries)}
+    setPreview({src,dest})
   }
-  function changeControl(id: string) {
-    setControlId(id)
-    simulateWith(currentProgram(), machine, cfg.controls.find((x) => x.id === id))
+  function changeMachine(id:string) {
+    const m=cfg.machines.find(x=>x.id===id)
+    const c=cfg.controls.find(x=>x.id===m?.defaultControl)
+    if(m&&c)compare(m,c)
+  }
+  function changeControl(id:string) {
+    const c=cfg.controls.find(x=>x.id===id)
+    if(c)compare(machine,c)
   }
   function applyStock(stock: Stock) {
     // The stock is only drawn for now (no material removal), so the simulation stays as is
@@ -553,16 +582,16 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   // After each simulation, a picture of the finished part, a moment later so the screen comes first
   useEffect(() => {
     const stock = setup.stock
-    if (busy || !result?.moves.length || !stock) return
+    if (stale || busy || !result?.moves.length || !stock) return
     const id = setTimeout(() => {
       const url = renderPart({ moves: result.moves, stock, zero: stockZero, lathe, ballTools, radialTools })
       if (!url) return
       setPartThumb(url)
       const path = projectPath ?? program.path
-      if (path) writeThumb(thumbKey('path', path), url)
+      if (path && !dirty) writeThumb(thumbKey('path06', path), url)
     }, 400)
     return () => clearTimeout(id)
-  }, [result, busy, setup.stock, stockZero, lathe, ballTools, radialTools, projectPath, program.path])
+  }, [result, stale, busy, dirty, setup.stock, stockZero, lathe, ballTools, radialTools, projectPath, program.path])
   async function checkExercise() {
     const stock = setup.stock
     if (!exercise || !machine || !control || !stock || !referenceInput) return
@@ -601,7 +630,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const onPanelKey = useEffectEvent((e: KeyboardEvent) => {
     if (!active || e.ctrlKey || e.metaKey || e.altKey) return
     const el = e.target instanceof HTMLElement ? e.target : null
-    if (classroom.open || el?.closest('input, textarea, select, [contenteditable="true"], .modal-backdrop,dialog')) return
+    if (preview || classroom.open || el?.closest('input, textarea, select, [contenteditable="true"], .modal-backdrop,dialog')) return
     if (e.key === ' ') {
       // A focused button already answers Space by itself
       if (el?.closest('button') || mode === 'edit' || !result?.moves.length) return
@@ -822,6 +851,12 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
 
   return (
     <div className={`workspace ${active ? 'active' : ''}`} hidden={!active}>
+      {active&&preview&&!locked&&<Compare {...preview} cfg={cfg} skip={panel.blockSkip} path={projectPath} onCopy={onCopy}
+        close={()=>setPreview(undefined)} jump={(line,column)=>{
+          setPreview(undefined);setHidden(h=>({...h,code:false}))
+          if(mode==='edit')requestAnimationFrame(()=>editor.current?.locate(line,column))
+          else traceLine(line-1)
+        }}/>}
       {
         layout === 'model' ? (
           <main className="wb" data-index={index} data-playing={playing} data-stale={stale || busy} style={{ '--code-w': `${codeWidth}px` } as CSSProperties}>
@@ -829,7 +864,10 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
               {([['code', '程序'], ['view', '工件'], ['side', '侧栏'], ['time', '时间轴']] as const).map(([id, label]) =>
                 <button key={id} aria-pressed={!hidden[id]} onClick={() => setHidden(h => ({ ...h, [id]: !h[id] }))}>{label}</button>)}
               <button onClick={() => { resetWidth(); setHidden({ code: false, view: false, side: false, time: false }) }}>复位布局</button>
+              {machine&&control&&<span className="ncd-id" title={configTitle(machine,control)}>
+                {machine.name.split(' · ')[0]} · {machine.turret?.type==='changer'?'刀库':'刀架'} {machine.turret?.positions??'—'} · {control.name.split(' — ')[0]} · {profile(control).codeSystem} · 06.1</span>}
               <span className="wb-spacer" />
+              <button className="ncd-trigger" disabled={locked} onClick={()=>compare()}>{locked?'考核已锁定':'比较控制器'}</button>
               {rig.teaching&&<button className="lc-launch" onClick={()=>{playback.pause();classroom.setOpen(true)}}>{classroom.active?classroom.active.mode+' · 交卷':'实训课堂'}</button>}
               {rig.teaching && <>
                 <button className="rig-text" onClick={() => reveal('lab')} title={rig.blocked || rig.state.message}>{rig.blocked || (playing ? '实训中' : '联锁就绪')}</button>
@@ -912,7 +950,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
                 messages={messageCount}
                 alarm={!!stoppedBy || chuckCollisions.length > 0}
                 messageList={messages(true)}
-                preview={partThumb}
+                preview={stale||busy?null:partThumb}
                 onStock={() => setEditingStock(true)}
                 onOffsets={() => setEditingOffsets(true)}
                 onTools={() => setEditingTools(true)}
@@ -1056,7 +1094,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
         </span>
         <label title={t('status.machineHint')}>
           {t('header.machine')}
-          <select value={machineId} onChange={(e) => changeMachine(e.target.value)}>
+          <select disabled={locked} value={machineId} onChange={(e) => changeMachine(e.target.value)}>
             {cfg.machines.map((m) => (
               <option key={m.id} value={m.id}>{machineText(m.name, lang)}</option>
             ))}
@@ -1064,7 +1102,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
         </label>
         <label>
           {t('header.control')}
-          <select value={controlId} onChange={(e) => changeControl(e.target.value)}>
+          <select disabled={locked} value={controlId} onChange={(e) => changeControl(e.target.value)}>
             {cfg.controls
               .filter((c) => c.machineType === kind || c.id === controlId)
               .map((c) => (

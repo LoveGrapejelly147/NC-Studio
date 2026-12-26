@@ -1,3 +1,4 @@
+import {training} from '../../core/compat/profiles'
 // G-code interpreter. Every G/M code goes through the control's code table and becomes a function
 // ("rapid", "polar-on", "brake-on"…); nothing here is specific to one brand. Diagnostics go through
 // the control's alarm catalog: a mapped check becomes the machine's alarm and stops the program at
@@ -363,7 +364,7 @@ export function simulate(input: SimulationInput): SimulationResult {
     machineExtra.Z = 0
     if (latheControl) {
       const e = offsetOf(st.offset)
-      const lesson = machine.id === 'nc-training-lathe' ? e.lessonDiameterShift ?? 0 : 0
+      const lesson = training(machine.id) === 'turn' ? e.lessonDiameterShift ?? 0 : 0
       tipShift.r = ((e.xWear ?? 0) + lesson) / xDia
       tipShift.z = e.zWear ?? 0
       machineExtra.X = (e.x ?? 0) + (e.xWear ?? 0) + lesson
@@ -485,7 +486,7 @@ export function simulate(input: SimulationInput): SimulationResult {
       diag('warning', 'length-comp-off', { tool: st.tool, length: Math.round((gaugeOf(st.tool) ?? 0) * 1000) / 1000 }, `lc${st.tool}`)
     const m: Move = { kind, line, points: applyTipShift(points), toolRadius: toolRadius(), durationS, ...snapshot(), ...extra, ...(threadMove && kind === 'feed' ? { thread: true } : {}) }
     // An L01 exercise shifts programmed destinations. The machine already sits at its reference point.
-    if (machine.id === 'nc-training-lathe' && !moves.length && kind === 'rapid' && points.length > 1 && points[0] && offsetOf(st.offset).lessonDiameterShift) {
+    if (training(machine.id) === 'turn' && !moves.length && kind === 'rapid' && points.length > 1 && points[0] && offsetOf(st.offset).lessonDiameterShift) {
       m.points[0] = points[0]
     }
     if (calls.length) m.callPath = calls.map((call) => blocks[call.ret - 1]?.line ?? -1)
@@ -640,7 +641,7 @@ export function simulate(input: SimulationInput): SimulationResult {
 
   // ---------- tools ----------
   function selectTool(t: number, comment: string): void {
-    const exchange = machine.id === 'nc-m01' && !latheControl && st.tool !== t
+    const exchange = training(machine.id) === 'mill' && !latheControl && st.tool !== t
     const from = st.tool
     const stage = (phase: MillExchange['phase']) => {
       pushMove('dwell', [worldNow(), worldNow()], { millExchange: { from, to: t, phase } }, phase === 'transfer' ? 1.2 : 0.6)

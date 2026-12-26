@@ -44,10 +44,11 @@ export function setupFromProject(project: Project, machine: Machine | undefined,
 }
 
 /** Project fields as written to the file; `program` (and `programText` in the browser) is added by the caller. */
-export function projectData(machineId: string, controlId: string, setup: Setup): Omit<Project, 'program'> {
+export function projectData(machineId: string, controlId: string, setup: Setup, binding?:Project['binding']): Omit<Project, 'program'> {
   return {
     format: PROJECT_FORMAT,
-    version: 1,
+    version: binding?2:1,
+    ...(binding ? {binding} : {}),
     machine: machineId,
     control: controlId,
     ...(setup.tools ? { tools: setup.tools } : {}),

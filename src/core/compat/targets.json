@@ -1,0 +1,44 @@
+[
+  {
+    "id": "gsk-980tdi",
+    "label": "GSK 980TDi",
+    "group": "GT",
+    "purpose": "lathe",
+    "exclude": "TDi Plus、TDc、TB3、TTi 不可互换",
+    "missing": [
+      "缺少软件版本与面板对应证据",
+      "缺少编程格式与初始值证据",
+      "缺少循环规则证据",
+      "缺少PLC与偏置证据",
+      "缺少报警及复位操作证据"
+    ]
+  },
+  {
+    "id": "gsk-980mdi",
+    "label": "GSK 980MDi",
+    "group": "GM",
+    "purpose": "machining-center",
+    "exclude": "MDi Plus 不可互换",
+    "missing": [
+      "缺少软件版本与面板对应证据",
+      "缺少编程格式与初始值证据",
+      "缺少循环规则证据",
+      "缺少PLC与偏置证据",
+      "缺少报警及复位操作证据"
+    ]
+  },
+  {
+    "id": "hnc-808d",
+    "label": "HNC-808D",
+    "group": "HT",
+    "purpose": "lathe",
+    "exclude": "808DiT、808DiM 不可互换",
+    "missing": [
+      "缺少软件版本与面板对应证据",
+      "缺少编程格式与初始值证据",
+      "缺少循环规则证据",
+      "缺少PLC与偏置证据",
+      "缺少报警及复位操作证据"
+    ]
+  }
+]

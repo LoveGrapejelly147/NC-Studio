@@ -7,10 +7,10 @@ import { projectData, type Setup } from './project'
 /** Track NC content separately from setup edits; saving one should not silence prompts for the other. */
 export function useDocumentDraft(
   api: RecoveryApi | undefined, program: Program, copy: CopySource | undefined, machineId: string, controlId: string,
-  setup: Setup, projectPath: string | null, textDirty: boolean
+  setup: Setup, projectPath: string | null, textDirty: boolean, binding?:Parameters<typeof projectData>[3]
 ) {
   const [id] = useState(() => copy?.draftId ?? crypto.randomUUID())
-  const data = useMemo(() => projectData(machineId, controlId, setup), [machineId, controlId, setup])
+  const data = useMemo(() => projectData(machineId, controlId, setup,binding), [machineId, controlId, setup,binding])
   const signature = useMemo(() => JSON.stringify(data), [data])
   const [saved, markSaved] = useState(copy?.projectSource || copy?.draftId ? '' : signature)
   const dirty = textDirty || saved !== signature

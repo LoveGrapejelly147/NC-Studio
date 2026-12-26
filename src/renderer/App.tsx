@@ -1,3 +1,4 @@
+import {problem,rule} from '../core/compat/profiles'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { isLathe, loadProject, machineKind, suggestSetup, workZero, type ConfigIssue, type LastChoice, type Machine, type ProgramKind, type Stock, type WorkOffsets } from '@core/index'
 import { LANGUAGES, isLanguage } from '@i18n/index'
@@ -156,8 +157,6 @@ export function App() {
       return
     }
     const pr = r.value
-    if (!cfg.machines.some((m) => m.id === pr.machine) || !cfg.controls.some((c) => c.id === pr.control))
-      window.alert(t('project.unknownConfig', { machine: pr.machine, control: pr.control }))
     if (platform.desktop && f.project.programMissing) window.alert(t('project.programMissing', { program: pr.program }))
     // Desktop and examples: the program file read with it; browser files: the copy inside the project
     const text = copy ? f.text : f.text || (pr.programText ?? '')
@@ -263,10 +262,10 @@ export function App() {
   const thumbJobs = useMemo(() => {
     const job = (key: string, text: string, machine: Machine | undefined, controlId: string, stock: Stock | null | undefined, workOffsets: WorkOffsets, tools: Setup['tools'], toolOffsets: Setup['toolOffsets']): ThumbJob | null => {
       const control = cfg.controls.find((c) => c.id === controlId)
-      if (!machine || !control || !stock) return null
+      if (!machine || !control || !stock || problem(machine,control)) return null
       const lathe = isLathe(machine)
       const input = simulationInput(text, machine, control, cfg.alarmCatalogs, { tools, workOffsets, toolOffsets })
-      return { key: thumbKey(key, text, machine.id, controlId, JSON.stringify(stock)), input, stock, zero: workZero(workOffsets, stock.workOffset ?? 'G54', lathe), lathe }
+      return { key: thumbKey(key,text,machine.id,controlId,JSON.stringify([stock,tools,workOffsets,toolOffsets,rule])), input, stock, zero: workZero(workOffsets, stock.workOffset ?? 'G54', lathe), lathe }
     }
     const examples = EXAMPLES.map((e) => {
       const m = cfg.machines.find((x) => x.id === e.project.machine)
@@ -343,7 +342,7 @@ export function App() {
 
       {tabs.map((tab) =>
         tab.kind === 'doc' ? (
-          <Workspace
+          <Workspace onCopy={addDoc}
             key={tab.id}
             ref={(h) => {
               if (h) handles.current.set(tab.id, h)
@@ -372,7 +371,7 @@ export function App() {
               thumb: thumbOf('example', e.id)
             }))}
             exercises={EXERCISES.map((e) => ({ id: e.id, name: l(e.exercise.title), level: e.exercise.level, detail: l(e.exercise.statement).split('\n')[0] ?? '', thumb: thumbOf('exercise', e.id) }))}
-            recentThumb={(item) => readThumb(thumbKey('path', item.path)) ?? undefined}
+            recentThumb={(item) => readThumb(thumbKey('path06', item.path)) ?? undefined}
             onNew={() => setCreating(true)}
             onOpen={() => void pickFile()}
             onOpenRecent={openRecent}

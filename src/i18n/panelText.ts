@@ -27,6 +27,8 @@ export const familiesZh: Record<Control['family'], string> = {
   mitsubishi: 'Mitsubishi',
   linuxcnc: 'LinuxCNC',
   grbl: 'Grbl',
+  gsk:'广州数控',
+  hnc:'华中数控',
   generic: '通用'
 }
 

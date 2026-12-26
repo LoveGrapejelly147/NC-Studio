@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import {legacyIdentify} from './legacy'
+import {BindingSchema} from '../../core/config/project'
+import {checkPair} from '../../core/compat/profiles'
 import { loadProject, type SimulationResult } from '@core/index'
 import type { BundledConfigs } from '../types'
 import { simulationInput } from '../simulationInput'
@@ -14,7 +17,8 @@ import course from './course.json'
 export const modes=['演示','分步练习','独立考核'] as const
 export type Mode=typeof modes[number]
 export const groupNames={operation:'操作与装夹',process:'程序与补偿',dimension:'尺寸',review:'复盘解释'}
-export const ruleVersion='NC 05.1'
+export const ruleVersion='NC 06.1'
+const legacy='NC 05.1'
 const positive=z.number().int().min(0).max(100)
 const partId=z.enum(['L01','M01'])
 const text=z.string().trim().min(1).max(400)
@@ -31,16 +35,26 @@ export function starter(part:Part):Lesson {
   return {id:part,part,version:1,...structuredClone(course[part]),target:part==='L01'?30:5,tolerance:0.1,
     weights:{operation:25,process:25,dimension:35,review:15}}
 }
-export function parsePack(s:string,part:Part):Lesson{
-  const parsed=z.strictObject({schema:z.literal('nc.lesson.1'),rules:z.literal(ruleVersion),lesson:lessonSchema}).safeParse(JSON.parse(s))
+export function parsePack(s:string,part:Part,snapshot?:Snapshot):Lesson{
+  const parsed=z.union([
+    z.strictObject({schema:z.literal('nc.lesson.1'),rules:z.literal(legacy),lesson:lessonSchema}),
+    z.strictObject({schema:z.literal('nc.lesson.2'),rules:z.literal(ruleVersion),lesson:lessonSchema,control:z.string(),machine:z.string(),binding:BindingSchema.optional()})
+  ]).safeParse(JSON.parse(s))
   if(!parsed.success||parsed.data.lesson.part!==part)throw Error('练习包无效或与当前机型不匹配。')
+  if(snapshot&&parsed.data.schema==='nc.lesson.2'){
+    const {machine,control,binding:a}=parsed.data
+    const b=snapshot.binding
+    if(!a||!b||control!==snapshot.control||machine!==snapshot.machine||a.control!==control||a.machine!==machine||
+      a.controlDigest!==b.controlDigest||a.machineDigest!==b.machineDigest||a.rule!==b.rule||
+      a.software!==b.software||a.codeSystem!==b.codeSystem)throw Error('练习包绑定的机床或控制器不同。')
+  }
   return parsed.data.lesson
 }
-export function pack(lesson:Lesson){return JSON.stringify({schema:'nc.lesson.1',rules:ruleVersion,lesson},null,2)}
+export function pack(lesson:Lesson,s?:Snapshot){return JSON.stringify({schema:'nc.lesson.2',rules:ruleVersion,lesson,control:s?.control??'',machine:s?.machine??'',binding:s?.binding},null,2)}
 const versionSchema=z.object({id:z.string(),lesson:lessonSchema})
-const savedLessons=()=>archive(localStorage,'nc05.lessons',(x):x is {id:string;lesson:Lesson}=>versionSchema.safeParse(x).success)
+const savedLessons=(key='nc06.lessons')=>archive(localStorage,key,(x):x is {id:string;lesson:Lesson}=>versionSchema.safeParse(x).success)
 export function shelf(part:Part){
-  const items=[...savedLessons().list().map(x=>x.lesson),starter(part)]
+  const items=[...savedLessons().list().map(x=>x.lesson),...savedLessons('nc05.lessons').list().map(x=>x.lesson),starter(part)]
   return items.filter((l,i)=>l.part===part&&items.findIndex(v=>v.id===l.id)===i)
 }
 export function saveLesson(l:Lesson,copy:boolean){
@@ -64,7 +78,7 @@ function validSnapshot(x:unknown):x is Snapshot {
   if(!x || typeof x!=='object' || !('text' in x) || typeof x.text!=='string')return false
   const r=x as Snapshot
   return typeof r.skip==='boolean'&&typeof r.control==='string'&&typeof r.machine==='string'
-    &&r.text.length<=100000&&loadProject({...projectData(r.machine,r.control,r.setup),program:'课堂.nc'}).ok
+    &&r.text.length<=100000&&loadProject({...projectData(r.machine,r.control,r.setup,r.binding),program:'课堂.nc'}).ok
 }
 const summaryShape=z.object({title:text,revision:z.number(),part:partId,mode:text,time:text,rule:text,value:z.number(),target:z.number(),tolerance:z.number(),uncertainty:z.number(),delta:z.number(),side:z.number().nullable(),cause:text,verdict:text,program:z.number(),offset:z.number().nullable(),line:z.number(),raw:z.string(),datum:text,total:z.number(),critical:z.boolean(),pending:z.boolean(),
   groups:z.array(z.object({name:text,earned:z.number(),max:z.number()})).length(4),
@@ -76,7 +90,25 @@ const answerShape=z.object({
   analysis:z.object({traceable:z.boolean(),verdict:z.enum(['合格','超差','待复核']),programIssue:z.boolean(),offsetIssue:z.boolean().nullable()}),
   observation:z.object({finished:z.boolean(),aligned:z.boolean(),part:partId,blocked:z.boolean(),wrongTool:z.boolean(),traceable:z.boolean(),reflectionCorrect:z.boolean(),verdict:text,programIssue:z.boolean(),offsetIssue:z.boolean().nullable()})
 })
-export const answers=()=>archive(localStorage,'nc05.answers',(x):x is Answer=>answerShape.safeParse(x).success)
+const store=(key:string)=>archive(localStorage,key,(x):x is Answer=>answerShape.safeParse(x).success)
+export const answers=()=>({
+  list:()=>[...store('nc06.answers').list(),...store('nc05.answers').list()],
+  append:(a:Answer)=>store('nc06.answers').append(a)
+})
+export async function readAnswer(json:string,part:Part){
+  const a=JSON.parse(json) as Answer
+  if(!answerShape.safeParse(a).success||a.summary.part!==part||a.attempt.lesson.part!==part||
+    a.digest!==await fingerprint(a.final)||a.initialDigest!==await fingerprint(a.attempt.initial))throw Error('答卷格式、机型或摘要不匹配。')
+  return a
+}
+export function replayIssue(a:Answer,cfg:BundledConfigs){
+  if(![legacy,ruleVersion].includes(a.summary.rule))return '缺少原评分规则'
+  const s=a.final,i=a.attempt.initial
+  if(s.control!==i.control||s.machine!==i.machine||a.summary.part!==a.attempt.lesson.part)return '初始机型与提交记录不一致'
+  if(a.summary.rule===ruleVersion&&(!s.binding||!i.binding||s.binding.projectId!==i.binding.projectId))return '缺少同一工程的版本记录'
+  if(a.summary.rule===legacy && (s.binding||i.binding))return '历史答卷版本冲突'
+  return checkPair(cfg,s.machine,s.control,s.binding)??checkPair(cfg,i.machine,i.control,i.binding)
+}
 export function options(part:Part){
   return ['基准正确','程序值错误',part==='L01'?'等效直径偏置错误':'工件零点错误','两处偏差抵消','两处偏差叠加','证据不足，待复核']
 }
@@ -118,7 +150,10 @@ export async function submit(attempt:Attempt,final:Snapshot,v:Inspection,finishe
 /** Re-run the exact submitted text in a disposable simulation worker.
  * A time limit in the UI prevents an imported macro from blocking the screen. */
 export function compareInput(answer:Answer,cfg:BundledConfigs,factor:'program'|'offset'|'both'){
+  const issue=replayIssue(answer,cfg)
+  if(issue)throw Error(issue+'，仅保留原始答卷。')
   const {part,target,offset}=answer.summary
+  if(answer.summary.rule===legacy)legacyIdentify(answer.final.text,part)
   if(offset===null)throw Error('偏置记录不完整，须先复核原始刀补或零点。')
   const machine=cfg.machines.find(m=>m.id===answer.final.machine)
   const control=cfg.controls.find(c=>c.id===answer.final.control)

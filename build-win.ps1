@@ -17,4 +17,4 @@ $env:npm_config_update_notifier = 'false'
 npm ci --ignore-scripts --no-audit --no-fund
 node .\node_modules\electron\install.js
 npm run dist:win -- --publish never
-Get-FileHash -LiteralPath '.\dist\NC-Studio-0.5.0-win-x64-setup.exe' -Algorithm SHA256
+Get-FileHash -LiteralPath '.\dist\NC-Studio-0.6.0-win-x64-setup.exe' -Algorithm SHA256

@@ -1,4 +1,5 @@
 import { programTemplate, type Exercise, type ProgramKind, type Project, type TemplateTexts, type ToolLibrary } from '@core/index'
+import {checkPair} from '../core/compat/profiles'
 import type { BundledConfigs, Program } from './types'
 import { defaultSetup, offsetsFor, setupFromProject, type Setup } from './project'
 
@@ -23,6 +24,7 @@ export interface BundledExercise {
 
 /** The document as it opens: program, machine and control, setup, and the screen it starts on. */
 export interface DocStart {
+  problem?:string | null
   program: Program
   machineId: string
   controlId: string
@@ -35,10 +37,14 @@ export interface DocStart {
 }
 
 export function documentStart(init: DocInit, cfg: BundledConfigs, exercises: readonly BundledExercise[], texts: TemplateTexts): DocStart {
+  const start=resolveStart(init,cfg,exercises,texts)
+  const problem=checkPair(cfg,start.machineId,start.controlId,init.kind==='project'?init.project.binding:undefined)
+  return problem?{...start,problem,mode:'edit'}:start
+}
+function resolveStart(init:DocInit,cfg:BundledConfigs,exercises:readonly BundledExercise[],texts:TemplateTexts):DocStart {
   if (init.kind === 'project') {
-    const m = cfg.machines.find((x) => x.id === init.project.machine) ?? cfg.machines[0]
-    const c = cfg.controls.find((x) => x.id === init.project.control) ?? cfg.controls.find((x) => x.id === m?.defaultControl)
-    return { program: init.program, machineId: m?.id ?? '', controlId: c?.id ?? '', setup: setupFromProject(init.project, m, cfg.libraries), projectPath: init.projectPath || null, mode: init.copy ? 'edit' : 'mem', dirty: !!init.copy, exercise: null }
+    const m = cfg.machines.find((x) => x.id === init.project.machine)
+    return { program: init.program, machineId: init.project.machine, controlId: init.project.control, setup: setupFromProject(init.project, m, cfg.libraries), projectPath: init.projectPath || null, mode: init.copy ? 'edit' : 'mem', dirty: !!init.copy, exercise: null }
   }
   if (init.kind === 'program') {
     const m = cfg.machines.find((x) => x.id === init.machineId)
@@ -58,11 +64,11 @@ export function documentStart(init: DocInit, cfg: BundledConfigs, exercises: rea
   }
   const e = exercises.find((x) => x.id === init.id)
   const ex = e?.exercise
-  const m = cfg.machines.find((x) => x.id === ex?.machine) ?? cfg.machines[0]
+  const m = cfg.machines.find((x) => x.id === ex?.machine)
   const base = defaultSetup(m, cfg.libraries)
   const setup: Setup = ex ? { ...base, stock: { ...ex.stock }, workOffsets: ex.workOffsets ?? {} } : base
   const program = { name: `${init.id}.nc`, path: `example:learn/${init.id}.nc`, text: ex?.start ?? '' }
-  return { program, machineId: m?.id ?? '', controlId: ex?.control ?? m?.defaultControl ?? '', setup, projectPath: null, mode: 'edit', dirty: false, exercise: e ?? null }
+  return { program, machineId: ex?.machine ?? '', controlId: ex?.control ?? m?.defaultControl ?? '', setup, projectPath: null, mode: 'edit', dirty: false, exercise: e ?? null }
 }
 
 const TEMPLATE_KEYS = ['newProgram', 'workZero', 'latheZero', 'tool', 'machineHere', 'parameters', 'passes', 'length', 'stepDown', 'totalDepth', 'feed', 'startDiameter', 'finalDiameter'] as const

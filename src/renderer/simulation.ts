@@ -22,6 +22,7 @@ export function createSimulator() {
     } catch {
       return null
     }
+    const owner=worker
     worker.onmessage = (e: MessageEvent<SimResponse>) => {
       const job = waiting.get(e.data.id)
       waiting.delete(e.data.id)
@@ -30,15 +31,19 @@ export function createSimulator() {
     // The worker died (an error in the interpreter): answer the latest request here, so it does not wait forever
     worker.onerror = (e) => {
       e.preventDefault()
+      if(worker!==owner)return
+      const ticket=latest
       const job = waiting.get(latest)
       waiting.clear()
-      dispose()
-      if (job) inPlace(job.input).then(job.resolve, job.reject)
+      worker.terminate()
+      worker=null
+      if (job) inPlace(job.input).then(r=>{if(ticket===latest)job.resolve(r)},(e:unknown)=>{if(ticket===latest)job.reject(e)})
     }
     return worker
   }
 
   function dispose() {
+    latest++
     worker?.terminate()
     worker = null
     waiting.clear()
@@ -49,7 +54,10 @@ export function createSimulator() {
     run(input: SimulationInput): Promise<SimulationResult> {
       const id = ++latest
       const w = start()
-      if (!w) return inPlace(input)
+      waiting.clear()
+      if (!w) return new Promise((resolve,reject)=>{
+        void inPlace(input).then(r=>{if(id===latest)resolve(r)},(e:unknown)=>{if(id===latest)reject(e instanceof Error?e:Error('计算失败'))})
+      })
       const request: SimRequest = { id, input }
       return new Promise((resolve, reject) => {
         waiting.set(id, { input, resolve, reject })
@@ -59,6 +67,7 @@ export function createSimulator() {
     /** Drops the answer of the request in progress (the program it was for is gone). */
     cancel() {
       latest++
+      waiting.clear()
     },
     /** Stops the worker (the tab closed); a later run starts a new one. */
     dispose

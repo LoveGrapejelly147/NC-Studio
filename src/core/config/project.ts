@@ -53,9 +53,17 @@ export const ToolOffsetsSchema = z.record(z.string().regex(/^\d{1,3}$/), ToolOff
 
 export const PROJECT_FORMAT = 'cnc-simulator-project'
 
+export const BindingSchema = z.strictObject({
+  projectId:z.string().min(1).max(100), revision:z.number().int().positive(),
+  machine:z.string(), control:z.string(), machineDigest:z.string(), controlDigest:z.string(),
+  rule:z.string(), software:z.string(), codeSystem:z.string(), skip:z.boolean()
+})
+export type Binding = z.infer<typeof BindingSchema>
+
 export const ProjectSchema = z.object({
   format: z.literal(PROJECT_FORMAT),
-  version: z.literal(1),
+  version: z.union([z.literal(1),z.literal(2)]),
+  binding: BindingSchema.optional(),
   /** What the job is, shown on the start screen for the bundled examples. */
   description: LocalizedTextSchema.optional(),
   /** Program file, relative to the project file. */
@@ -70,7 +78,7 @@ export const ProjectSchema = z.object({
   workOffsets: WorkOffsetsSchema.optional(),
   /** Tool offset table; when missing, it comes from the tools (lengths, radii, nose radii). */
   toolOffsets: ToolOffsetsSchema.optional()
-})
+}).refine(p=>p.version===2 ? !!p.binding : !p.binding,{message:'工程版本与绑定信息不一致'})
 
 export type Stock = z.infer<typeof StockSchema>
 

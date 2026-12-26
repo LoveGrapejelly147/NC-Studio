@@ -13,6 +13,7 @@ import { preserveLineEndings, programText } from '../lineEndings'
 import './documentTools.css'
 
 export interface EditorHandle {
+  locate:(line:number,column:number)=>void
   getText: () => string
   /** MDI keys: type at the cursor, CAN erases the character before it, DELETE the block (line). */
   insert: (text: string) => void
@@ -115,6 +116,13 @@ export function ProgramEditor({ text, fontSize, onEdit, ref, help, onSaveNC, onS
   useImperativeHandle(
     ref,
     () => ({
+      locate:(line,column)=>{
+        const v=view.current
+        if(!v||line<1||line>v.state.doc.lines)return
+        const row=v.state.doc.line(line)
+        v.dispatch({selection:{anchor:Math.min(row.to,row.from+column-1)},scrollIntoView:true})
+        v.focus()
+      },
       getText: () => view.current ? programText(view.current.state) : text,
       insert: (s: string) => {
         const v = view.current

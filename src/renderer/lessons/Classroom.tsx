@@ -1,3 +1,4 @@
+import {gradable} from '../../core/compat/scope'
 import { useEffect, useRef, useState } from 'react'
 import type { Machine, Move } from '@core/index'
 import type { BundledConfigs } from '../types'
@@ -8,8 +9,8 @@ import { Review } from './Review'
 import { Diagram } from './Diagram'
 import type { ClassroomState } from './useClassroom'
 import type { Part } from './grading'
-import { inspect, identify, variation, type Snapshot } from './process'
-import { answers, compareInput, fingerprint, groupNames, modes, options, parsePack, pack, saveLesson, scoreLesson, shelf, starter, submit, type Answer, type Mode } from './book'
+import { measureGeometry,inspect, identify, variation, type Snapshot } from './process'
+import { readAnswer,replayIssue,answers, compareInput, fingerprint, groupNames, modes, options, parsePack, pack, saveLesson, scoreLesson, shelf, starter, submit, type Answer, type Mode } from './book'
 import { explain } from './tutor'
 import { formatReport } from './report'
 
@@ -75,10 +76,11 @@ function Replay({answer,cfg}:{answer:Answer;cfg:BundledConfigs}){
   return <div className="lc-replay">
     <h2>对照重算</h2><p>原答卷实测 <b>{v.measured} mm</b>。每次从原始答卷复制程序、刀具和装夹，重新仿真并测量。原工程与分数保持不变。</p>
     <div className="lc-grid">{([['offset','只还原偏置'],['program','只还原程序'],['both','两项都还原']] as const).map(([k,label])=>
-      <section key={k}><button disabled={busy} onClick={()=>void replay(k)}>{label}</button>
+      <section key={k}><button disabled={busy||!!replayIssue(answer,cfg)} onClick={()=>void replay(k)}>{label}</button>
       <output data-factor={k}>{results[k]??'等待重算'}</output></section>)}</div>
     {alert&&<p role="alert">{alert}</p>}
     <h3>原始证据</h3>
+    {replayIssue(answer,cfg)&&<p role="alert">{replayIssue(answer,cfg)} · 只读保留原记录</p>}
     <p>{v.method} · {v.fixture}<br/>{v.station} · 实际使用 {v.toolList.join('、')}</p>
     <p className="lc-code">{answer.summary.raw}</p>
     <table><thead><tr>{['运动段','源行','执行次序','刀号','X','Z'].map(t=><th key={t}>{t}</th>)}</tr></thead>
@@ -155,7 +157,11 @@ export function Classroom(p:Props){
     try{
       if(!p.ready)throw Error('请在 MEM 模式完成重算后再开始。')
       if(snapshot.text.length>100000)throw Error('本课堂只支持 10 万字符以内的教学程序。')
-      identify(snapshot.text,part)
+      if(!gradable(snapshot.machine,snapshot.control))throw Error('此配置未完成本课评分验证，仅可仿真。')
+      try{inspect(part,machine,snapshot,p.moves)}catch(e){
+        const g=measureGeometry(part,machine,snapshot,p.moves)
+        throw Error(g.method+' '+String(g.measured)+' mm · '+message(e),{cause:e})
+      }
       c.begin(l,mode,snapshot);setRecorded(false);setHint(mode==='演示');setNotice('')
     }catch(e){setNotice(message(e))}
   }
@@ -165,6 +171,7 @@ export function Classroom(p:Props){
     try{
       if(!done)throw Error('请在本次练习中从起点运行至终点，再测量交卷。')
       const v=inspect(part,machine,snapshot,p.moves)
+      if(!snapshot.binding||snapshot.binding.projectId!==active.initial.binding?.projectId)throw Error('工程或版本变更，须开始新的练习。')
       const a=await submit(active,snapshot,v,done,c.reflection,p.rig)
       answers().append(a)
       setAnswer(a);c.setActive(null);setPanel('review');setNotice('已交卷，成绩与初始快照已保存在本机。')
@@ -180,7 +187,7 @@ export function Classroom(p:Props){
     setPanel('main');setLibrary(readShelf(part));setNotice('');setAdvice('');setEnabled(false)
   }
   function jump(a:Answer){
-    if(a.final.text!==snapshot.text||!p.ready){setNotice('当前程序与答卷不同或尚未重算。请在对照重算页查看原始程序行。');return}
+    if(a.final.text!==snapshot.text||!p.ready||a.final.machine!==snapshot.machine||a.final.control!==snapshot.control||replayIssue(a,p.cfg)){setNotice('当前程序与答卷不同或尚未重算。请在对照重算页查看原始程序行。');return}
     p.jump(a.summary.line-1)
   }
   return <dialog ref={dialog} className="lc-dialog" aria-label="实训课堂" onCancel={e=>{e.preventDefault();close()}}>
@@ -198,13 +205,13 @@ export function Classroom(p:Props){
           <select value={l.id} aria-label="选择练习" onChange={e=>{setChoice(e.target.value);setNotice('')}}>{library.rows.map(x=>
             <option key={x.id} value={x.id}>{x.title} v{x.version}</option>)}</select>
           <button onClick={()=>{setNotice('');setPanel('edit')}}>教师出题</button>
-          <button onClick={()=>void output('lesson',pack(l))}>导出练习包</button>
+          <button onClick={()=>void output('lesson',pack(l,snapshot))}>导出练习包</button>
           <button onClick={()=>picker.current?.click()}>导入练习包</button>
           <input ref={picker} type="file" hidden accept=".json" onChange={e=>{
             const file=e.target.files?.[0]; e.currentTarget.value=''
             if(!file)return
             if(file.size>65536){setNotice('题包超过 64 KB。');return}
-            void file.text().then(t=>save(parsePack(t,part),true)).catch(()=>setNotice('题包版本、格式或机型不匹配，未导入。'))
+            void file.text().then(t=>save(parsePack(t,part,snapshot),true)).catch(()=>setNotice('题包版本、格式或机型不匹配，未导入。'))
           }}/>
         </div>
         <LessonCard l={l}/>
@@ -233,9 +240,9 @@ export function Classroom(p:Props){
           <option value="">请选择原因</option>{options(part).map(v=><option key={v}>{v}</option>)}</select></label>
           <div className="lc-actions"><button onClick={()=>{
             try{const v=inspect(part,machine,snapshot,p.moves);setRecorded(true);c.setNote(v.method+' '+String(v.measured)+' mm');c.record('测量',String(v.measured)+' mm')}
-            catch(e){setNotice(message(e))}
+            catch(e){setNotice(message(e));try{const g=measureGeometry(part,machine,snapshot,p.moves);c.setNote(g.method+' '+String(g.measured)+' mm · 待复核')}catch{c.setNote('')}}
           }} disabled={!done}>测量并记录</button>
-          {c.note&&<b>{c.note}</b>}</div>
+          {done&&c.note&&<b>{c.note}</b>}</div>
         </div>
         <footer className="lc-actions">
           <button className="lc-primary" onClick={p.practice}>进入实操</button>
@@ -247,17 +254,24 @@ export function Classroom(p:Props){
       </>}
       {!active&&panel==='edit'&&<Author lesson={l} onSave={save} onCancel={main}/>}
       {!active&&panel==='history'&&<section className="lc-history"><h2>历史答卷</h2>
+        <label>只读打开答卷 <input type="file" accept=".json" onChange={e=>{
+          const file=e.target.files?.[0]
+          if(!file)return
+          if(file.size>8000000){setNotice('答卷超过 8 MB。');return}
+          void file.text().then(s=>readAnswer(s,part)).then(a=>{setAnswer(a);setPanel('review');setEnabled(false);setAdvice('');setNotice('只读查看，未写入历史记录。')}).catch(()=>setNotice('答卷格式或摘要无效。'))
+        }}/></label>
         {!history.length&&<p>当前机型还没有提交的答卷。</p>}
         {history.map(a=><button key={a.id} onClick={()=>{setAnswer(a);setPanel('review');setEnabled(false);setAdvice('')}}>
           <strong>{a.summary.title} v{a.summary.revision}</strong><span>{a.summary.time} {a.summary.mode}</span>
           <b>{a.summary.total} 分 {a.summary.critical?'联锁违规':a.summary.pending?'待复核':a.summary.verdict}</b></button>)}
       </section>}
       {!active&&answer&&panel==='review'&&<>
+        <p>{answer.final.machine} · {answer.final.control} · {answer.final.binding?.rule??'V0.5 冻结记录'} {replayIssue(answer,p.cfg)}</p>
         <div className="lc-actions lc-tools">
           <button className="lc-primary" onClick={()=>setPanel('compare')}>对照重算</button>
-          <button onClick={()=>void output('report',formatReport(answer.summary)+'\r\n答卷编号 '+answer.id+'\r\n初始摘要 '+answer.initialDigest+'\r\n提交摘要 '+answer.digest+'\r\n'+answer.inspection.method+'\r\n'+answer.inspection.fixture+'\r\n'+answer.inspection.station+'\r\n')}>导出中文报告</button>
+          <button onClick={()=>void output('report',answer.final.machine+' · '+answer.final.control+' · '+(answer.final.binding?.rule??'V0.5')+'\r\n'+formatReport(answer.summary)+'\r\n答卷编号 '+answer.id+'\r\n初始摘要 '+answer.initialDigest+'\r\n提交摘要 '+answer.digest+'\r\n'+answer.inspection.method+'\r\n'+answer.inspection.fixture+'\r\n'+answer.inspection.station+'\r\n')}>导出中文报告</button>
           <button onClick={()=>void output('answer',JSON.stringify(answer,null,2))}>导出答卷</button>
-          <button onClick={()=>{const again=scoreLesson(answer.attempt.lesson,answer.observation)
+          <button disabled={!!replayIssue(answer,p.cfg)} onClick={()=>{const again=scoreLesson(answer.attempt.lesson,answer.observation)
             setNotice(again.total===answer.summary.total&&JSON.stringify(again.deductions)===JSON.stringify(answer.summary.deductions)?'复算一致，共 '+String(again.total)+' 分。':'复算不一致，需人工复核。')}}>复算得分</button>
         </div>
         <Review data={answer.summary} jump={()=>jump(answer)} compare={()=>setPanel('compare')}/>
