@@ -6,6 +6,9 @@ SetCompressor zlib
 CRCCheck force
 AllowSkipFiles off
 SetOverwrite off
+; Choosing a volume suggests a dedicated child. ReserveDestination never
+; deploys to any existing folder, including the root itself.
+AllowRootDirInstall true
 ManifestDPIAware true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
@@ -14,12 +17,12 @@ ManifestDPIAware true
 
 Name "数控实训室 NC Studio 0.4.0"
 OutFile "${SETUP_EXE}"
-InstallDir "$LOCALAPPDATA\NC-Studio-0.4.0"
-BrandingText "NC Studio 0.4.0  |  GPL-3.0-or-later"
-VIProductVersion 0.4.0.0
+InstallDir "$EXEDIR\NC-Studio-0.4.0"
+BrandingText "NC Studio 0.4.0 R2  |  GPL-3.0-or-later"
+VIProductVersion 0.4.0.2
 VIAddVersionKey /LANG=2052 "ProductName" "数控实训室"
 VIAddVersionKey /LANG=2052 "ProductVersion" "0.4.0"
-VIAddVersionKey /LANG=2052 "FileVersion" "0.4.0.0"
+VIAddVersionKey /LANG=2052 "FileVersion" "0.4.0.2"
 VIAddVersionKey /LANG=2052 "FileDescription" "数控实训室 NC Studio 离线安装程序"
 VIAddVersionKey /LANG=2052 "LegalCopyright" "Based on CNC Simulator by Ismael Figueiredo, GPL-3.0-or-later"
 
@@ -29,6 +32,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Based on CNC Simulator by Ismael Fi
 !define MUI_LANGDLL_INFO "请选择语言 / Select language / Idioma"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${GPL}"
+!define MUI_DIRECTORYPAGE_TEXT_TOP "$(FolderGuide)"
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckDestination
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -52,10 +56,38 @@ LangString Removed ${LANG_SIMPCHINESE} "数控实训室已卸载。新增或修�
 LangString Removed ${LANG_ENGLISH} "NC Studio was uninstalled. Added or changed files and user preferences were kept."
 LangString Removed ${LANG_PORTUGUESEBR} "NC Studio foi desinstalado. Os arquivos novos ou alterados e as preferências foram mantidos."
 LangString Removed ${LANG_SPANISH} "NC Studio se ha desinstalado. Se conservaron los archivos nuevos o modificados y las preferencias."
-LangString NewFolder ${LANG_SIMPCHINESE} "请选择本地磁盘上尚不存在的新目录。父目录必须已存在且不能包含联接点或符号链接。请缩短过长的路径。"
-LangString NewFolder ${LANG_ENGLISH} "Choose a new folder on a local drive. The parent must exist and contain no junctions or links. Shorten long paths."
-LangString NewFolder ${LANG_PORTUGUESEBR} "Escolha uma pasta nova em uma unidade local. A pasta pai deve existir, sem junções ou links. Encurte caminhos longos."
-LangString NewFolder ${LANG_SPANISH} "Elija una carpeta nueva en una unidad local. La carpeta superior debe existir y no contener enlaces ni uniones. Acorte las rutas largas."
+LangString FolderGuide ${LANG_SIMPCHINESE} "请选择本地安装位置。新目录会自动创建。已有目录会先询问新路径，保留原文件。若“安装”呈灰色，请检查同名文件、路径和可用空间。"
+LangString FolderGuide ${LANG_ENGLISH} "Choose a folder on this PC. Missing folders will be created. If the folder exists, we'll suggest a new one and ask before installing."
+LangString FolderGuide ${LANG_PORTUGUESEBR} "Escolha uma pasta neste PC. Pastas ausentes serão criadas. Se existir, sugeriremos uma pasta à parte e perguntaremos antes de instalar."
+LangString FolderGuide ${LANG_SPANISH} "Elige una carpeta en este PC. Las que falten se crearán. Si existe, sugeriremos una carpeta aparte y preguntaremos antes de instalar."
+LangString FolderOffer ${LANG_SIMPCHINESE} "所选文件夹已存在。为保留原有文件，是否安装到以下新目录？"
+LangString FolderOffer ${LANG_ENGLISH} "This folder exists. Keep existing files and install in the suggested new folder below?"
+LangString FolderOffer ${LANG_PORTUGUESEBR} "Esta pasta existe. Manter os arquivos existentes e instalar na nova pasta sugerida abaixo?"
+LangString FolderOffer ${LANG_SPANISH} "Esta carpeta existe. ¿Mantener los archivos existentes e instalar en la nueva carpeta sugerida abajo?"
+LangString LongPath ${LANG_SIMPCHINESE} "路径过长。请选择靠近盘符的文件夹，或缩短文件夹名称。"
+LangString LongPath ${LANG_ENGLISH} "Path too long. Choose a shorter location."
+LangString LongPath ${LANG_PORTUGUESEBR} "Caminho muito longo. Escolha um local mais curto."
+LangString LongPath ${LANG_SPANISH} "Ruta demasiado larga. Elige una ubicación más corta."
+LangString LinkInPath ${LANG_SIMPCHINESE} "安装路径包含目录联接或符号链接。请选择本地磁盘上的普通文件夹。"
+LangString LinkInPath ${LANG_ENGLISH} "This path contains a link or junction. Choose a regular local folder."
+LangString LinkInPath ${LANG_PORTUGUESEBR} "Este caminho contém um link ou junção. Escolha uma pasta local comum."
+LangString LinkInPath ${LANG_SPANISH} "Esta ruta contiene un vínculo o una unión. Elige una carpeta local normal."
+LangString BlockedFile ${LANG_SIMPCHINESE} "路径中已有同名文件。请改用其他文件夹名称。"
+LangString BlockedFile ${LANG_ENGLISH} "A file blocks this location. Choose a different path."
+LangString BlockedFile ${LANG_PORTUGUESEBR} "Um arquivo bloqueia este local. Escolha um caminho diferente."
+LangString BlockedFile ${LANG_SPANISH} "Un archivo bloquea esta ubicación. Elige una ruta diferente."
+LangString BadPath ${LANG_SIMPCHINESE} "安装路径无效。请选择本地磁盘上的普通文件夹。"
+LangString BadPath ${LANG_ENGLISH} "Use a valid folder on a local drive."
+LangString BadPath ${LANG_PORTUGUESEBR} "Use uma pasta válida em uma unidade local."
+LangString BadPath ${LANG_SPANISH} "Usa una carpeta válida en una unidad local."
+LangString NoAccess ${LANG_SIMPCHINESE} "无法创建安装目录。请检查写入权限，或选择自己有权写入的文件夹。"
+LangString NoAccess ${LANG_ENGLISH} "Cannot create folder. Check write access or choose another location."
+LangString NoAccess ${LANG_PORTUGUESEBR} "Não é possível criar a pasta. Verifique a permissão de gravação ou escolha outro local."
+LangString NoAccess ${LANG_SPANISH} "No se puede crear la carpeta. Comprueba el acceso de escritura o elige otra ubicación."
+LangString FolderBusy ${LANG_SIMPCHINESE} "此位置已被占用或发生变化。请换一个文件夹，原文件不会被覆盖。"
+LangString FolderBusy ${LANG_ENGLISH} "This folder just changed. Choose another location and try again."
+LangString FolderBusy ${LANG_PORTUGUESEBR} "Esta pasta acabou de mudar. Escolha outro local e tente novamente."
+LangString FolderBusy ${LANG_SPANISH} "Esta carpeta acaba de cambiar. Elige otra ubicación e inténtalo de nuevo."
 LangString InstallError ${LANG_SIMPCHINESE} "安装未完成。请检查磁盘空间和写入权限，选择新目录后重试。"
 LangString InstallError ${LANG_ENGLISH} "Installation incomplete. Check disk space and write permissions, then retry in a new directory."
 LangString InstallError ${LANG_PORTUGUESEBR} "Instalação incompleta. Verifique o espaço e a permissão de gravação. Tente novamente em uma pasta nova."
@@ -80,10 +112,11 @@ Function un.onInit
   !insertmacro MUI_UNGETLANGUAGE
 FunctionEnd
 
-; Require a canonical local path with an existing, non-redirected parent.
-; The final component must be fresh on install, and a real folder on uninstall.
-!macro DefineRootCheck Prefix
-Function ${Prefix}CheckRoot
+!include "SuggestFolder.nsh"
+!include "Destination.nsh"
+
+; The uninstaller accepts only real directories with no links or junctions.
+Function un.CheckRoot
   StrCpy $R9 0
   StrLen $0 $INSTDIR
   IntCmp $0 4 0 Invalid 0
@@ -99,11 +132,6 @@ Local:
   System::Call 'kernel32::GetFullPathNameW(w r0,i 260,w .r1,p 0)i.r2'
   StrCmp $2 0 Invalid
   StrCmp $1 $INSTDIR 0 Invalid
-!if "${Prefix}" == ""
-  System::Call 'kernel32::GetFileAttributesW(w r0)i.r1'
-  StrCmp $1 -1 0 Invalid
-  ${GetParent} "$0" $0
-!endif
 Ancestors:
   StrLen $1 $0
   IntCmp $1 3 Valid Valid 0
@@ -117,36 +145,15 @@ Valid:
   StrCpy $R9 1
 Invalid:
 FunctionEnd
-!macroend
-!insertmacro DefineRootCheck ""
-!insertmacro DefineRootCheck "un."
-
-Function CheckDestination
-  Call CheckRoot
-  StrCmp $R9 1 Valid
-  MessageBox MB_ICONEXCLAMATION|MB_OK "$(NewFolder)" /SD IDOK
-  Abort
-Valid:
-FunctionEnd
 
 Section "NC Studio"
-  ; The directory page is skipped during /S installs. Check again and
-  ; atomically claim a fresh leaf before extracting anything.
-  Call CheckRoot
-  StrCmp $R9 1 0 Invalid
-  StrCpy $0 $INSTDIR
-  System::Call 'kernel32::CreateDirectoryW(w r0,p 0)i.r1'
-  StrCmp $1 1 0 Invalid
+  Call ReserveDestination
   ClearErrors
   !insertmacro DeployFiles
   WriteUninstaller "$INSTDIR\${UNINSTALLER}"
   IfErrors InstallFailed
   SetErrorLevel 0
   Goto DoneInstalling
-Invalid:
-  MessageBox MB_ICONSTOP|MB_OK "$(NewFolder)" /SD IDOK
-  SetErrorLevel 10
-  Abort
 InstallFailed:
   MessageBox MB_ICONSTOP|MB_OK "$(InstallError)" /SD IDOK
   SetErrorLevel 12
