@@ -8,13 +8,14 @@
     { "name": "X", "type": "linear", "min": -2, "max": 400, "rapid": 30000, "diameter": true },
     { "name": "Z", "type": "linear", "min": -600, "max": 10, "rapid": 30000 }
   ],
-  "spindles": [{ "id": "S1", "name": { "en": "Main spindle", "pt-BR": "Placa", "es": "Husillo principal" }, "type": "main", "maxRpm": 3500 }],
+  "spindles": [{ "id": "S1", "name": { "en": "Main spindle", "zh-CN": "主轴", "pt-BR": "Placa", "es": "Husillo principal" }, "type": "main", "maxRpm": 3500 }],
   "turret": { "positions": 12, "type": "VDI" },
   "toolChangePosition": { "X": 300, "Z": 200 },
   "defaultControl": "fanuc-0i-tf-system-b",
   "defaultTools": "lathe-turning",
   "notes": {
     "en": "Same machine line and control as the GL 250 M (Romi manual GL 250/300/350/450 T/M/Y, version T): no C axis and no live tool, so G12.1, C words and S2= raise alarms. Travels, maximum speed and turret type follow the GL line pattern: check them on the machine plate. Chuck: 10\" hydraulic three-jaw chuck with hard jaws, catalog sizes; check against the chuck on the machine. Tailstock: servo tailstock with an MT5 live center; quill Ø100 mm is a catalog value to check. M27 advances it, M26/M31 retract it (manual 11.3.4).",
+    "zh-CN": "与 GL 250 M 属于同一机床系列，使用相同的数控系统（Romi GL 250/300/350/450 T/M/Y 手册，T 型）。本机无 C 轴和动力刀具，使用 G12.1、C 地址字或 S2= 会触发报警。行程、最高转速和刀塔类型参考 GL 系列常规配置，请核对机床铭牌。配用 10 英寸液压三爪卡盘和硬爪，尺寸取自样本，请与实机卡盘核对。伺服尾座配有 MT5 回转顶尖，套筒直径 Ø100 mm 为样本值，有待核实。M27 使尾座前进，M26/M31 使尾座退回（手册第 11.3.4 节）。",
     "pt-BR": "Mesma linha e mesmo comando da GL 250 M (manual Romi GL 250/300/350/450 T/M/Y, versão T): sem eixo C e sem ferramenta acionada, então G12.1, palavras C e S2= dão alarme. Cursos, rotação máxima e tipo de torre seguem o padrão da linha GL: conferir na placa da máquina. Placa: hidráulica de 10\" com três castanhas duras, medidas de catálogo; conferir com a placa da máquina. Contraponta: servo acionada com centro rotativo MT5; mangote Ø100 mm é valor de catálogo a conferir. M27 avança, M26/M31 recuam (manual 11.3.4).",
     "es": "Misma línea y mismo control que la GL 250 M (manual Romi GL 250/300/350/450 T/M/Y, versión T): sin eje C ni herramienta motorizada, por eso G12.1, palabras C y S2= dan alarma. Recorridos, velocidad máxima y tipo de torreta siguen el patrón de la línea GL: verificar en la placa de la máquina. Plato: hidráulico de 10\" con tres garras duras, medidas de catálogo; verificar con el plato de la máquina. Contrapunto: servo con punto giratorio MT5; manguito Ø100 mm es un valor de catálogo a verificar. M27 avanza, M26/M31 retroceden (manual 11.3.4)."
   },

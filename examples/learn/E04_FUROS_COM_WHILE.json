@@ -3,11 +3,13 @@
   "version": 1,
   "title": {
     "en": "E04 · Row of holes with WHILE (Macro B)",
+    "zh-CN": "E04 · 用 WHILE 循环加工一排孔（宏程序 B）",
     "pt-BR": "E04 · Fileira de furos com WHILE (Macro B)",
     "es": "E04 · Fila de agujeros con WHILE (Macro B)"
   },
   "statement": {
     "en": "Same block as E03, top face Z0. Make a row of 5 holes 5 mm deep with the drill T4, at Y20, the first at X5 and the next ones every 12 mm.\nThe parameters #100 (number of holes) and #101 (spacing) are already set: write a WHILE loop that computes the X of each hole and drills it with G81. Changing #100 or #101 must change the part.",
+    "zh-CN": "使用与 E03 相同的块状毛坯，上表面为 Z0。用 T4 钻头在 Y20 处钻一排 5 个孔，孔深 5 mm。第一个孔位于 X5，其余各孔沿 X 方向依次间隔 12 mm。\n参数 #100（孔数）和 #101（孔距）已设定。编写 WHILE 循环，计算各孔的 X 坐标，并用 G81 钻孔。修改 #100 或 #101 后，加工结果必须随之改变。",
     "pt-BR": "Mesmo bloco do E03, face de cima em Z0. Faça uma fileira de 5 furos de 5 mm de profundidade com a broca T4, em Y20, o primeiro em X5 e os seguintes a cada 12 mm.\nOs parâmetros #100 (número de furos) e #101 (passo) já estão definidos: escreva um laço WHILE que calcula o X de cada furo e fura com G81. Mudar #100 ou #101 deve mudar a peça.",
     "es": "Mismo bloque que E03, cara superior en Z0. Haga una fila de 5 agujeros de 5 mm de profundidad con la broca T4, en Y20, el primero en X5 y los siguientes cada 12 mm.\nLos parámetros #100 (número de agujeros) y #101 (paso) ya están definidos: escriba un bucle WHILE que calcule la X de cada agujero y taladre con G81. Cambiar #100 o #101 debe cambiar la pieza."
   },

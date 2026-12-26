@@ -1,16 +1,15 @@
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, session, type MenuItemConstructorOptions } from 'electron'
 import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, translate, type Language, type MessageKey, type Params } from '../i18n'
 import { CHANNELS, type MenuCommand, type OpenedFile, type SaveProjectRequest } from '../preload/api'
 import appIcon from '../../build/icon.png?asset'
 import { parseOpenedFile, parseSaveProjectRequest } from './ipcInput'
 import { deleteLibrary, listLibraries, saveLibrary } from './libraries'
 import { addRecent, hasRecent, listRecent, loadRecent, removeRecent } from './recent'
-import { ISSUES_URL, reportProblem } from './report'
 import { createTrustedPaths } from './trustedPaths'
-import { checkForUpdates, setupUpdates } from './updater'
+app.setAppUserModelId('cn.ncstudio.training.desktop')
 
 const PROJECT_EXTENSION = 'cncsim'
 const PROGRAM_EXTENSIONS = ['nc', 'tap', 'ngc', 'cnc', 'min', 'txt', 'iso', 'mpf', 'eia', 'ptp']
@@ -118,15 +117,7 @@ function buildMenu(): void {
       label: t('menu.help'),
       submenu: [
         { label: t('menu.tour'), click: (_item, win) => sendCommand(win, 'tour') },
-        { label: t('menu.shortcuts'), click: (_item, win) => sendCommand(win, 'shortcuts') },
-        { type: 'separator' },
-        {
-          label: t('menu.reportProblem'),
-          click: (_item, win) => void reportProblem(win instanceof BrowserWindow ? win : undefined, t)
-        },
-        { label: t('menu.knownIssues'), click: () => void shell.openExternal(ISSUES_URL) },
-        { type: 'separator' },
-        { label: t('menu.checkUpdates'), click: () => void checkForUpdates(true) }
+        { label: t('menu.shortcuts'), click: (_item, win) => sendCommand(win, 'shortcuts') }
       ]
     }
   ]
@@ -188,7 +179,6 @@ function recentChanged(): void {
 
 function clearRecent(): void {
   for (const i of listRecent()) removeRecent(i.path)
-  app.clearRecentDocuments()
   recentChanged()
 }
 
@@ -292,14 +282,11 @@ function createWindow(): BrowserWindow {
     webPreferences: {
       preload: join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
+      spellcheck: false,
       sandbox: true
     }
   })
-  // The window never opens other windows or leaves the app's page: web links go to the browser
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (e, url) => {
     const page = (u: string) => u.split('#')[0]
     if (page(url) !== page(win.webContents.getURL())) e.preventDefault()
@@ -319,7 +306,7 @@ function createWindow(): BrowserWindow {
   })
 
   // electron-vite sets ELECTRON_RENDERER_URL in dev mode (Vite server with hot reload).
-  const devUrl = process.env['ELECTRON_RENDERER_URL']
+  const devUrl = !app.isPackaged && process.env['ELECTRON_RENDERER_URL']
   if (devUrl) void win.loadURL(devUrl)
   else void win.loadFile(join(__dirname, '../renderer/index.html'))
   return win
@@ -360,12 +347,16 @@ ipcMain.handle(CHANNELS.removeRecent, (_e, path: unknown) => {
 })
 
 void app.whenReady().then(async () => {
+  if (app.isPackaged) {
+    session.defaultSession.webRequest.onBeforeRequest(
+      { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
+      (_request, callback) => callback({ cancel: true })
+    )
+  }
   await loadRecent()
   buildMenu()
   if (isMac) app.dock?.setIcon(appIcon)
   createWindow()
-  setupUpdates(t)
-  void checkForUpdates(false)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

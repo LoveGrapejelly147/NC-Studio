@@ -1,11 +1,11 @@
 {
   "id": "sample-library",
-  "name": { "en": "O1500 tools (ANSI 40 sprocket)", "pt-BR": "Ferramentas do O1500 (coroa ANSI 40)", "es": "Herramientas del O1500 (piñón ANSI 40)" },
+  "name": { "en": "O1500 tools (ANSI 40 sprocket)", "zh-CN": "O1500 刀具（ANSI 40 链轮）", "pt-BR": "Ferramentas do O1500 (coroa ANSI 40)", "es": "Herramientas del O1500 (piñón ANSI 40)" },
   "units": "mm",
   "holders": [
     {
       "id": "bmt-axial-er20",
-      "name": { "en": "BMT axial driven holder ER20", "pt-BR": "Suporte acionado axial BMT ER20", "es": "Portaherramientas motorizado axial BMT ER20" },
+      "name": { "en": "BMT axial driven holder ER20", "zh-CN": "BMT 轴向动力刀座 ER20", "pt-BR": "Suporte acionado axial BMT ER20", "es": "Portaherramientas motorizado axial BMT ER20" },
       "standard": "BMT55",
       "driven": true,
       "orientation": "axial",
@@ -13,7 +13,7 @@
     },
     {
       "id": "bt40-er32",
-      "name": { "en": "BT40 taper with ER32 collet", "pt-BR": "Cone BT40 com pinça ER32", "es": "Cono BT40 con pinza ER32" },
+      "name": { "en": "BT40 taper with ER32 collet", "zh-CN": "BT40 锥柄配 ER32 弹簧夹头", "pt-BR": "Cone BT40 com pinça ER32", "es": "Cono BT40 con pinza ER32" },
       "standard": "BT40",
       "profile": [[31.75, 0], [31.75, 27], [25, 27], [25, 60], [20, 60], [20, 75]]
     }
@@ -22,7 +22,7 @@
     {
       "number": 1,
       "offset": 1,
-      "name": { "en": "Ø8 flat endmill (relief)", "pt-BR": "Fresa de topo Ø8 (alívio)", "es": "Fresa plana Ø8 (alivio)" },
+      "name": { "en": "Ø8 flat endmill (relief)", "zh-CN": "Ø8 平底立铣刀（清根）", "pt-BR": "Fresa de topo Ø8 (alívio)", "es": "Fresa plana Ø8 (alivio)" },
       "type": "flat-endmill",
       "diameter": 8,
       "length": 40,
@@ -33,7 +33,7 @@
     {
       "number": 2,
       "offset": 2,
-      "name": { "en": "Ø6 flat endmill (profile)", "pt-BR": "Fresa de topo Ø6 (perfil)", "es": "Fresa plana Ø6 (perfil)" },
+      "name": { "en": "Ø6 flat endmill (profile)", "zh-CN": "Ø6 平底立铣刀（轮廓铣削）", "pt-BR": "Fresa de topo Ø6 (perfil)", "es": "Fresa plana Ø6 (perfil)" },
       "type": "flat-endmill",
       "diameter": 6,
       "length": 35,

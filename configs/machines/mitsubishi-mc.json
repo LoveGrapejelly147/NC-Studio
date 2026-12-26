@@ -32,6 +32,7 @@
       "id": "S1",
       "name": {
         "en": "Spindle",
+        "zh-CN": "主轴",
         "pt-BR": "Eixo-árvore",
         "es": "Husillo"
       },
@@ -52,6 +53,7 @@
   "defaultTools": "machining-center",
   "notes": {
     "en": "Generic machine for the Mitsubishi M800/M80 control: replace axes, travels and speeds with the real machine data. The control files assume decimal point type I (#1078 Decpt2 = 0: X1 = 0.001 mm).",
+    "zh-CN": "配备 Mitsubishi M800/M80 数控系统的通用机床。请根据实际机床数据修改轴配置、行程和速度。控制器文件假定使用 I 型小数点输入方式（#1078 Decpt2 = 0，此时 X1 = 0.001 mm）。",
     "pt-BR": "Máquina genérica para o comando Mitsubishi M800/M80: troque eixos, cursos e rotações pelos dados da máquina real. Os comandos assumem ponto decimal tipo I (#1078 Decpt2 = 0: X1 = 0,001 mm).",
     "es": "Máquina genérica para el control Mitsubishi M800/M80: reemplace ejes, recorridos y velocidades por los datos de la máquina real. Los controles asumen punto decimal tipo I (#1078 Decpt2 = 0: X1 = 0,001 mm)."
   },

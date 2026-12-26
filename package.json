@@ -1,7 +1,7 @@
 {
-  "name": "cnc-simulator",
-  "productName": "CNC Simulator",
-  "version": "0.23.0",
+  "name": "nc-studio-training",
+  "productName": "数控实训室",
+  "version": "0.1.0",
   "private": true,
   "description": "Free, open-source CNC simulator to learn and test G-code: lathes and machining centers, Fanuc, Mitsubishi, Haas and Siemens 840D controls, Macro B, alarms and collision checks.",
   "main": "./out/main/main.js",
@@ -47,7 +47,6 @@
     "@lezer/highlight": "^1.2.5",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
-    "electron-updater": "^6.8.9",
     "fastify": "^5.12.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

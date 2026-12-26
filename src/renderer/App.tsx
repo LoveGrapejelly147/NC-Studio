@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { isLathe, loadProject, machineKind, suggestSetup, workZero, type ConfigIssue, type LastChoice, type Machine, type ProgramKind, type Stock, type WorkOffsets } from '@core/index'
 import { LANGUAGES, isLanguage } from '@i18n/index'
+import { machineText } from '@i18n/machineText'
 import type { MenuCommand, OpenedFile, RecentItem } from '../preload/api'
 import { EXAMPLES, EXERCISES, loadBundled } from './bundled'
 import { HelpMenu, ShortcutsDialog } from './components/HelpMenu'
@@ -251,9 +252,9 @@ export function App() {
   return (
     <div className="app">
       <header className="titlebar">
-        <span className="brand-mark" aria-label="CNC Simulator">
+        <span className="brand-mark" aria-label={t('app.name')}>
           <img src="favicon.png" alt="" />
-          <span>CNC Simulator</span>
+          <span>{t('app.name')}</span>
         </span>
         <nav className="doc-tabs" role="tablist" aria-label={t('tabs.label')}>
           {tabs.map((tab) => (
@@ -330,7 +331,7 @@ export function App() {
               id: e.id,
               name: e.project.program,
               detail: l(e.project.description ?? ''),
-              machine: cfg.machines.find((m) => m.id === e.project.machine)?.name ?? e.project.machine,
+              machine: machineText(cfg.machines.find((m) => m.id === e.project.machine)?.name ?? e.project.machine, lang),
               thumb: thumbOf('example', e.id)
             }))}
             exercises={EXERCISES.map((e) => ({ id: e.id, name: l(e.exercise.title), level: e.exercise.level, detail: l(e.exercise.statement).split('\n')[0] ?? '', thumb: thumbOf('exercise', e.id) }))}

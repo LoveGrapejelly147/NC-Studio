@@ -23,14 +23,18 @@ export interface ConfigIssue {
 export type LoadResult<T> = { ok: true; value: T } | { ok: false; issues: ConfigIssue[] }
 
 const zodLocales = {
+  'zh-CN': () => z.locales.zhCN(),
   en: () => z.locales.en(),
   'pt-BR': () => z.locales.ptBR(),
   es: () => z.locales.es()
 } as const
 
-/** Sets the language of schema validation messages ("en", "pt-BR" or "es"). */
+let useChineseJsonErrors = false
+
+/** Sets the language of validation errors, falling back to English. */
 export function setValidationLanguage(lang: string): void {
-  const make = lang in zodLocales ? zodLocales[lang as keyof typeof zodLocales] : zodLocales.en
+  useChineseJsonErrors = lang === 'zh-CN'
+  const make = Object.hasOwn(zodLocales, lang) ? zodLocales[lang as keyof typeof zodLocales] : zodLocales.en
   z.config(make())
 }
 
@@ -49,7 +53,15 @@ export function parse(data: unknown, source: string): { ok: true; value: unknown
   try {
     return { ok: true, value: JSON.parse(data) }
   } catch (e) {
-    return { ok: false, issues: [{ kind: 'invalid-json', source, path: '', message: (e as Error).message }] }
+    let message = (e as Error).message
+    if (useChineseJsonErrors) {
+      // V8 supplies the line and column for many parse errors. Avoid echoing raw JSON fragments.
+      const place = /line (\d+) column (\d+)/i.exec(message)
+      const offset = /position (\d+)/i.exec(message)
+      const location = place ? `第 ${place[1]} 行第 ${place[2]} 列` : offset ? `字符偏移量 ${offset[1]}` : ''
+      message = `${location ? location + '，' : ''}请检查引号、逗号和括号是否完整`
+    }
+    return { ok: false, issues: [{ kind: 'invalid-json', source, path: '', message }] }
   }
 }
 

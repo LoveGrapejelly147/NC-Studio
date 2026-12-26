@@ -3,6 +3,7 @@
   "version": 1,
   "description": {
     "en": "Threaded shaft with canned cycles · Romi GL 300, Fanuc 0i-TF · G71 roughing, G70 finishing with ,C and ,R in the shape, relief groove, M20 × 2.5 thread with G76",
+    "zh-CN": "固定循环加工螺纹轴 · Romi GL 300，Fanuc 0i-TF · G71 粗车、G70 精车带 ,C 倒角和 ,R 圆角的轮廓、切退刀槽、用 G76 车削 M20 × 2.5 螺纹。",
     "pt-BR": "Eixo roscado com ciclos · Romi GL 300, Fanuc 0i-TF · desbaste G71, acabamento G70 com ,C e ,R no perfil, canal de alívio, rosca M20 × 2,5 com G76",
     "es": "Eje roscado con ciclos · Romi GL 300, Fanuc 0i-TF · desbaste G71, acabado G70 con ,C y ,R en el perfil, ranura de alivio, rosca M20 × 2,5 con G76"
   },

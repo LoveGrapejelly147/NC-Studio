@@ -10,8 +10,8 @@
     { "name": "C", "type": "rotary", "min": -99999, "max": 99999, "rapid": 18000, "direction": 1 }
   ],
   "spindles": [
-    { "id": "S1", "name": { "en": "Main spindle", "pt-BR": "Placa", "es": "Husillo principal" }, "type": "main", "maxRpm": 4000 },
-    { "id": "S2", "name": { "en": "Live tool", "pt-BR": "Ferramenta acionada", "es": "Herramienta motorizada" }, "type": "live", "maxRpm": 4500 }
+    { "id": "S1", "name": { "en": "Main spindle", "zh-CN": "主轴", "pt-BR": "Placa", "es": "Husillo principal" }, "type": "main", "maxRpm": 4000 },
+    { "id": "S2", "name": { "en": "Live tool", "zh-CN": "动力刀具", "pt-BR": "Ferramenta acionada", "es": "Herramienta motorizada" }, "type": "live", "maxRpm": 4500 }
   ],
   "turret": { "positions": 12, "type": "BMT" },
   "toolChangePosition": { "X": 300, "Z": 200 },
@@ -20,6 +20,7 @@
   "defaultStock": { "shape": "cylinder", "diameter": 67.37, "length": 30 },
   "notes": {
     "en": "Chuck: 8\" hydraulic three-jaw chuck with hard jaws, catalog sizes; check against the chuck on the machine. Tailstock: servo tailstock with an MT4 live center; quill Ø80 mm is a catalog value to check. M27 advances it, M26/M31 retract it (manual 11.3.4).",
+    "zh-CN": "配用 8 英寸液压三爪卡盘和硬爪，尺寸取自样本，请与实机卡盘核对。伺服尾座配有 MT4 回转顶尖，套筒直径 Ø80 mm 为样本值，有待核实。M27 使尾座前进，M26/M31 使尾座退回（手册第 11.3.4 节）。",
     "pt-BR": "Placa: hidráulica de 8\" com três castanhas duras, medidas de catálogo; conferir com a placa da máquina. Contraponta: servo acionada com centro rotativo MT4; mangote Ø80 mm é valor de catálogo a conferir. M27 avança, M26/M31 recuam (manual 11.3.4).",
     "es": "Plato: hidráulico de 8\" con tres garras duras, medidas de catálogo; verificar con el plato de la máquina. Contrapunto: servo con punto giratorio MT4; manguito Ø80 mm es un valor de catálogo a verificar. M27 avanza, M26/M31 retroceden (manual 11.3.4)."
   },

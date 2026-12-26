@@ -3,6 +3,7 @@
   "version": 1,
   "description": {
     "en": "Aluminium plate · Romi D600, Fanuc 0i-MF · facing, G41 contour, pocket, G81/G83/G84 holes, engraving",
+    "zh-CN": "铝板 · Romi D600，Fanuc 0i-MF · 铣平面、用 G41 铣轮廓、铣型腔、用 G81/G83/G84 加工孔、雕刻。",
     "pt-BR": "Placa de alumínio · Romi D600, Fanuc 0i-MF · faceamento, contorno G41, bolsão, furos G81/G83/G84, gravação",
     "es": "Placa de aluminio · Romi D600, Fanuc 0i-MF · planeado, contorno G41, cajera, agujeros G81/G83/G84, grabado"
   },

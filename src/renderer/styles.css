@@ -2,9 +2,9 @@
 :root {
   --bg: #e7e9eb; --panel: #f6f7f8; --raised: #ffffff; --ink: #16191c; --muted: #5a6570; --line: #c8cfd5;
   --accent: #b88700; --accent-ink: #ffffff; --alarm: #b3261e; --warn: #9a6200; --brand: #b88700;
-  --f-ui: 'Segoe UI', 'Arial Narrow', system-ui, sans-serif;
-  --f-mono: Consolas, 'Cascadia Mono', ui-monospace, monospace;
-  --f-brand: 'Barlow Condensed', 'DIN Condensed', 'Arial Narrow', sans-serif;
+  --f-ui: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --f-mono: Consolas, 'Cascadia Mono', 'Microsoft YaHei UI', 'Microsoft YaHei', ui-monospace, monospace;
+  --f-brand: 'Barlow Condensed', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -604,6 +604,7 @@ kbd { font: 12px var(--f-mono); padding: 1px 6px; border: 1px solid var(--line);
 .brand-lockup { display: flex; align-items: center; gap: 18px; margin-bottom: 26px; }
 .brand-lockup img { width: 88px; height: 88px; }
 .brand-lockup .name { font: 700 52px/0.95 var(--f-brand); letter-spacing: .02em; text-transform: uppercase; }
+:lang(zh-CN) .brand-lockup .name { font-size: 40px; line-height: 1.25; }
 .brand-lockup .tagline { margin-top: 8px; font: 600 17px var(--f-brand); letter-spacing: .2em; color: var(--brand); text-transform: uppercase; }
 .backstage { grid-template-rows: auto 1fr; }
 .backstage > .brand-lockup { grid-column: 1 / -1; }

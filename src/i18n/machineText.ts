@@ -1,0 +1,128 @@
+import type { Diagnostic } from '../core/types'
+import type { Language } from './index'
+
+// Only the renderer uses these labels. IDs, model names, alarm numbers and program text stay intact.
+const machineLabels: Record<string, string> = {
+  'Generic 3-axis machining center': '通用 3 轴加工中心',
+  'Mitsubishi M80 lathe (generic)': 'Mitsubishi M80 车床（通用）',
+  'Mitsubishi M80 machining center (generic)': 'Mitsubishi M80 加工中心（通用）',
+  'CNC lathe · Siemens 840D (generic)': '数控车床 · Siemens 840D（通用）',
+  'Machining center · Siemens 840D (generic)': '加工中心 · Siemens 840D（通用）',
+  'Fanuc 0i-MF / 0i-MF Plus — Romi D line': 'Fanuc 0i-MF / 0i-MF Plus — Romi D 系列',
+  'Fanuc 0i-MF — mill (draft)': 'Fanuc 0i-MF — 铣床（草案）',
+  'Fanuc 0i-TF — G-code system B (Romi GL)': 'Fanuc 0i-TF — G 代码体系 B（Romi GL）',
+  'Fanuc 21i-TB — G-code system B (Romi E280)': 'Fanuc 21i-TB — G 代码体系 B（Romi E280）',
+  'Haas NGC — mill': 'Haas NGC — 铣床',
+  'Mitsubishi M800/M80 lathe — G-code list 2 (#1037 cmdtyp=3)': 'Mitsubishi M800/M80 车床 — G 代码表 2（#1037 cmdtyp=3）',
+  'Mitsubishi M800/M80 lathe — G-code list 3 (#1037 cmdtyp=4)': 'Mitsubishi M800/M80 车床 — G 代码表 3（#1037 cmdtyp=4）',
+  'Mitsubishi M800/M80 machining center': 'Mitsubishi M800/M80 加工中心',
+  'Siemens SINUMERIK 840D — lathe': 'Siemens SINUMERIK 840D — 车床',
+  'Siemens SINUMERIK 840D — milling': 'Siemens SINUMERIK 840D — 铣削',
+  'POSITION (ALL)': '综合位置',
+  PROGRAM: '程序',
+  'PROGRAM CHECK': '程序检查',
+  OFFSET: '刀具补偿',
+  'WORK COORDINATES': '工件坐标系',
+  'ALARM MESSAGE': '报警信息',
+  SYSTEM: '系统'
+}
+
+// Match the exact screen messages, since different controls may reuse an alarm number.
+const alarmMessages: Record<string, string> = {
+  'TH PARITY ALARM': 'TH 奇偶校验报警',
+  'TOO MANY DIGITS': '数字位数过多',
+  'ADDRESS NOT FOUND': '未找到地址字',
+  'NO DATA AFTER ADDRESS': '地址字后缺少数据',
+  'ILLEGAL USE OF NEGATIVE SIGN': '负号使用错误',
+  'ILLEGAL USE OF DECIMAL POINT': '小数点使用错误',
+  'ILLEGAL ADDRESS INPUT': '输入的地址字无效',
+  'IMPROPER G-CODE': 'G 代码不正确',
+  'NO FEEDRATE COMMANDED': '未指定进给速度',
+  'OVER TOLERANCE OF RADIUS': '圆弧半径误差超出公差',
+  'ILLEGAL PLANE AXIS COMMANDED': '指定的轴与所选平面不符',
+  'NO CIRCLE RADIUS': '无法确定圆弧半径',
+  'ILLEGAL RADIUS COMMAND': '半径指令无效',
+  'ILLEGAL OFFSET NUMBER': '补偿号无效',
+  'NO SOLUTION AT CRC': '刀具半径补偿无解',
+  'NO CIRC ALLOWED IN ST-UP /EXT BLK': '建立或取消刀具半径补偿时不能使用圆弧插补',
+  'CAN NOT CHANGE PLANE IN CRC': '刀具半径补偿期间不能切换平面',
+  'INTERFERENCE IN CRC': '刀具半径补偿发生干涉',
+  'ADDRESS Q NOT FOUND (G73/G83)': 'G73/G83 缺少 Q 地址',
+  'MISSING MOVE AFTER CNR/CHF': '倒圆或倒角后缺少移动指令',
+  'CODE IS NOT G01 AFTER CNR/CHF': '倒圆或倒角后必须使用 G01',
+  'TOO MANY ADDRESS COMMANDS': '地址指令过多',
+  'NO TAPER ALLOWED AFTER CNR/CHF': '倒圆或倒角后不允许锥度指令',
+  'MISSING MOVE VALUE IN CHF/CNR': '倒角或倒圆时移动量不足',
+  'ADDRESS P/Q NOT FOUND IN G70-G73': 'G70–G73 缺少 P 或 Q 地址',
+  'ILLEGAL COMMAND IN G71-G76': 'G71–G76 中有无效指令',
+  'SEQUENCE NUMBER NOT FOUND': '未找到指定的程序段号',
+  'THE FINISHING SHAPE IS NOT A MONOTONOUS CHANGE (FIRST AXES)': '精加工轮廓在第一轴方向上不单调',
+  'G00/G01 IS NOT IN THE FIRST BLOCK OF SHAPE PROGRAM': '轮廓程序首段缺少 G00 或 G01',
+  'ILLEGAL PROGRAM NUMBER': '程序号无效',
+  'ADDRESS P NOT DEFINED': '未指定 P 地址',
+  'SUB PROGRAM NESTING ERROR': '子程序嵌套错误',
+  'NUMBER NOT FOUND': '未找到指定编号',
+  'DATA OVERFLOW': '数据溢出',
+  'DIVIDED BY ZERO': '除数为零',
+  'FORMAT ERROR IN MACRO': '宏程序格式错误',
+  'ILLEGAL VARIABLE NUMBER': '变量号无效',
+  'WRITE PROTECTED VARIABLE': '变量受写保护',
+  'PARENTHESIS NESTING ERROR': '括号嵌套错误',
+  'ILLEGAL ARGUMENT': '参数无效',
+  'MISSING END STATEMENT': '缺少 END 语句',
+  'ILLEGAL LOOP NUMBER': '循环编号无效',
+  'NC, MACRO STATEMENT IN SAME BLOCK': '同一程序段中包含 NC 指令和宏语句',
+  'ILLEGAL MACRO SEQUENCE NUMBER': '宏程序段号无效',
+  'ILLEGAL ARGUMENT ADDRESS': '参数地址无效',
+  'ILLEGAL CONDITIONS IN POLAR COORDINATE INTERPOLATION': '不满足极坐标插补条件',
+  'IMPROPER G CODE': 'G 代码不正确',
+  'MACRO WORD UNDEFINED': '宏指令字未定义',
+  'END OF RECORD': '已到记录末尾',
+  'NO DECIMAL POINT': '缺少小数点',
+  'No. of simultaneous axes over': '同时联动轴数超限',
+  'Illegal axis address': '轴地址无效',
+  'Not accept command': '无法接受指令',
+  'Illegal address': '地址无效',
+  'Format error': '格式错误',
+  'Illegal G code': 'G 代码无效',
+  'Setting value range over': '设定值超出范围',
+  'Program end error': '程序结束指令错误',
+  'No specifications': '未配置所需功能',
+  'No F command': '未指定进给指令 F',
+  'Arc end point deviation large': '圆弧终点偏差过大',
+  'Plane selected while tool radius compensation': '刀具半径补偿期间切换了平面',
+  'Illegal plane select': '平面选择无效',
+  'Radius compensation during arc mode': '圆弧插补期间指定了半径补偿',
+  'No intersection': '无交点',
+  'Interference error': '发生干涉',
+  'Fixed cycle exec during compensation': '补偿期间执行了固定循环',
+  'Compensation direction reversed': '补偿方向反转',
+  'No compensation number': '未指定补偿号',
+  'Subprogram nesting over': '子程序嵌套层数超限',
+  'No sequence No.': '未找到程序段号',
+  'No program No.': '未找到程序号',
+  'No variable No.': '未找到变量号',
+  "Can't use variables": '不能使用变量',
+  'Macro alarm message': '宏程序报警',
+  'Brackets [ ] exceeded': '方括号 [ ] 嵌套层数超限',
+  'Brackets [ ] illegal': '方括号 [ ] 使用错误',
+  'Calculation impossible': '无法计算',
+  'Divided by zero': '除数为零',
+  'IF sentence error': 'IF 语句错误',
+  'DO-END nesting over': 'DO-END 嵌套层数超限',
+  'DO and END not paired': 'DO 与 END 不匹配',
+  'Illegal G code (mill)': '铣削模式的 G 代码无效',
+  'Illegal modal (mill)': '铣削模式的模态无效'
+}
+
+export function machineText(text: string, lang: Language): string {
+  return lang === 'zh-CN' && Object.hasOwn(machineLabels, text) ? machineLabels[text] ?? text : text
+}
+
+export function alarmText(diagnostic: Diagnostic, lang: Language): string | undefined {
+  const message = diagnostic.alarm?.message
+  // A #3000 comment belongs to the NC program, even if it matches a catalog message.
+  if (lang !== 'zh-CN' || (diagnostic.code === 'macro-alarm' && diagnostic.params?.['comment'])) return message
+  if (!message) return undefined
+  return Object.hasOwn(alarmMessages, message) ? alarmMessages[message] ?? message : message
+}

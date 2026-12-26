@@ -3,11 +3,13 @@
   "version": 1,
   "title": {
     "en": "E02 · Profile with G71 and G70",
+    "zh-CN": "E02 · 用 G71 和 G70 加工轮廓",
     "pt-BR": "E02 · Perfil com G71 e G70",
     "es": "E02 · Perfil con G71 y G70"
   },
   "statement": {
     "en": "Bar Ø50, face at Z1. Part zero on the finished face.\nFinished profile: Ø20 with a 1 × 45° chamfer from Z0 to Z-15, taper from Ø20 to Ø30 between Z-15 and Z-25, Ø30 to Z-35, shoulder to Ø40, Ø40 to Z-45.\n1. Rough with G71 (2 mm per pass, 0.4 mm allowance on X, 0.1 mm on Z), shape between N10 and N20.\n2. Finish with T02 using G70 P10 Q20.",
+    "zh-CN": "棒料直径 Ø50，毛坯端面位于 Z1。工件零点设在精加工后的端面。\n成品轮廓从 Z0 至 Z-15 为 Ø20 外圆，端部带 1 × 45° 倒角。从 Z-15 至 Z-25 加工由 Ø20 过渡到 Ø30 的锥面。沿 Ø30 外圆车至 Z-35，车轴肩至 Ø40，再沿 Ø40 外圆车至 Z-45。\n1. 用 G71 粗车，每刀切深 2 mm，X 向留 0.4 mm、Z 向留 0.1 mm 精加工余量。轮廓程序段为 N10 至 N20。\n2. 使用 T02 刀具，执行 G70 P10 Q20 精车。",
     "pt-BR": "Barra Ø50, face em Z1. Zero peça na face acabada.\nPerfil acabado: Ø20 com chanfro 1 × 45° de Z0 a Z-15, cone de Ø20 a Ø30 entre Z-15 e Z-25, Ø30 até Z-35, encosto até Ø40, Ø40 até Z-45.\n1. Desbaste com G71 (2 mm por passe, sobremetal 0,4 mm em X e 0,1 mm em Z), perfil entre N10 e N20.\n2. Acabe com a T02 usando G70 P10 Q20.",
     "es": "Barra Ø50, cara en Z1. Cero pieza en la cara acabada.\nPerfil acabado: Ø20 con chaflán 1 × 45° de Z0 a Z-15, cono de Ø20 a Ø30 entre Z-15 y Z-25, Ø30 hasta Z-35, escalón hasta Ø40, Ø40 hasta Z-45.\n1. Desbaste con G71 (2 mm por pasada, creces 0,4 mm en X y 0,1 mm en Z), perfil entre N10 y N20.\n2. Acabe con T02 usando G70 P10 Q20."
   },

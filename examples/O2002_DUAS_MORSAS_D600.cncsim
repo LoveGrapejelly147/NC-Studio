@@ -3,6 +3,7 @@
   "version": 1,
   "description": {
     "en": "Two vises · Romi D600, Fanuc 0i-MF · G54 and G55 work offsets, subprograms M98/M99, automatic corner radius ,R, machine coordinates",
+    "zh-CN": "双平口钳装夹 · Romi D600，Fanuc 0i-MF · G54 和 G55 工件坐标系偏置、M98/M99 子程序、,R 自动倒圆、机床坐标。",
     "pt-BR": "Duas morsas · Romi D600, Fanuc 0i-MF · zeros G54 e G55, subprogramas M98/M99, cantos com raio automático ,R, coordenadas de máquina",
     "es": "Dos mordazas · Romi D600, Fanuc 0i-MF · ceros G54 y G55, subprogramas M98/M99, radio de esquina automático ,R, coordenadas de máquina"
   },

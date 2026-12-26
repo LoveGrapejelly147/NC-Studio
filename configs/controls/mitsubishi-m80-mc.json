@@ -43,6 +43,7 @@
       "function": "circle-cutting",
       "description": {
         "en": "Circle cutting clockwise",
+        "zh-CN": "顺时针铣圆",
         "pt-BR": "Corte circular horário",
         "es": "Corte circular horario"
       }
@@ -54,6 +55,7 @@
       "function": "circle-cutting",
       "description": {
         "en": "Circle cutting counter-clockwise",
+        "zh-CN": "逆时针铣圆",
         "pt-BR": "Corte circular anti-horário",
         "es": "Corte circular antihorario"
       }
@@ -104,6 +106,7 @@
       "function": "not-simulated",
       "description": {
         "en": "Thread cutting",
+        "zh-CN": "螺纹切削",
         "pt-BR": "Corte de rosca",
         "es": "Roscado"
       }
@@ -112,6 +115,7 @@
       "function": "not-simulated",
       "description": {
         "en": "Bolt hole circle",
+        "zh-CN": "螺栓孔圆周分布",
         "pt-BR": "Círculo de furos",
         "es": "Círculo de agujeros"
       }
@@ -159,6 +163,7 @@
       "function": "not-simulated",
       "description": {
         "en": "Scaling",
+        "zh-CN": "比例缩放",
         "pt-BR": "Escala",
         "es": "Escala"
       }
@@ -325,6 +330,7 @@
       "function": "other",
       "description": {
         "en": "Spindle orientation (machine maker)",
+        "zh-CN": "主轴定向（由机床制造商定义）",
         "pt-BR": "Orientação do fuso (fabricante da máquina)",
         "es": "Orientación del husillo (fabricante)"
       }

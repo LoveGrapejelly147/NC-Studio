@@ -3,6 +3,7 @@
   "version": 1,
   "description": {
     "en": "Stepped shaft · Romi GL 300, Fanuc 0i-TF · facing, roughing passes, finishing with automatic ,C chamfers and ,R radius, grooving; the bar is cut as the tools pass",
+    "zh-CN": "阶梯轴 · Romi GL 300，Fanuc 0i-TF · 车端面、多次粗车、用 ,C 和 ,R 自动倒角及倒圆的精车、切槽。刀具沿轨迹切削时，棒料随之成形。",
     "pt-BR": "Eixo escalonado · Romi GL 300, Fanuc 0i-TF · faceamento, passes de desbaste, acabamento com chanfro ,C e raio ,R automáticos, canal; a barra é usinada conforme as ferramentas passam",
     "es": "Eje escalonado · Romi GL 300, Fanuc 0i-TF · refrentado, pasadas de desbaste, acabado con chaflán ,C y radio ,R automáticos, ranura; la barra se mecaniza al paso de las herramientas"
   },

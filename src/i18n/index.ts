@@ -2,34 +2,36 @@
 import { en, type MessageKey } from './locales/en'
 // en.ts is the source; every catalog has every key (enforced by Record<MessageKey, string>)
 import { es } from './locales/es'
+import { zhCN } from './locales/zh-CN'
 import { ptBR } from './locales/pt-BR'
 
 export type { MessageKey }
 
 export const LANGUAGES = [
+  { code: 'zh-CN', label: '简体中文' },
   { code: 'pt-BR', label: 'Português (Brasil)' },
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Español' }
 ] as const
 
 export type Language = (typeof LANGUAGES)[number]['code']
-export const DEFAULT_LANGUAGE: Language = 'pt-BR'
+export const DEFAULT_LANGUAGE: Language = 'zh-CN'
 
 export type Params = Record<string, string | number>
 
-const catalogs: Record<Language, Record<MessageKey, string>> = { en, 'pt-BR': ptBR, es }
+const catalogs: Record<Language, Record<MessageKey, string>> = { en, 'pt-BR': ptBR, es, 'zh-CN': zhCN }
 
 export function isLanguage(v: unknown): v is Language {
   return LANGUAGES.some((l) => l.code === v)
 }
 
-/** Maps "pt", "pt-PT", "es-AR", "en-US"… to a supported language, or the default. */
+/** Start new profiles in Chinese; preserve legacy fallback for unknown nonempty tags. */
 export function resolveLanguage(v: string | null | undefined): Language {
   if (!v) return DEFAULT_LANGUAGE
   if (isLanguage(v)) return v
   const base = v.toLowerCase().split(/[-_]/)[0]
   const hit = LANGUAGES.find((l) => l.code.toLowerCase().split('-')[0] === base)
-  return hit ? hit.code : DEFAULT_LANGUAGE
+  return hit ? hit.code : 'pt-BR'
 }
 
 export function translate(lang: Language, key: MessageKey, params?: Params): string {

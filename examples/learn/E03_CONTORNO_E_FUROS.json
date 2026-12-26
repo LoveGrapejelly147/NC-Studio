@@ -3,11 +3,13 @@
   "version": 1,
   "title": {
     "en": "E03 · Contour with G41 and drilling",
+    "zh-CN": "E03 · 用 G41 铣轮廓并钻孔",
     "pt-BR": "E03 · Contorno com G41 e furação",
     "es": "E03 · Contorno con G41 y taladrado"
   },
   "statement": {
     "en": "Block 70 × 50 × 20 in a vise, part zero G54 at the bottom-left corner of the finished part, top face Z0.\n1. T2 (end mill Ø12): outside contour 60 × 40, 8 mm deep, with R4 corners, using G41 D2 (enter at X0 Y-10, leave with G40).\n2. T4 (drill Ø8.5): two through holes at X15 Y20 and X45 Y20 to Z-20, with G83 Q5.",
+    "zh-CN": "将 70 × 50 × 20 的块状毛坯装夹在平口钳中。将 G54 工件零点设在成品左下角，上表面为 Z0。\n1. 使用 T2（Ø12 立铣刀）加工 60 × 40 的外轮廓，深 8 mm，拐角为 R4。使用 G41 D2，在 X0 Y-10 处切入，退出时用 G40 取消补偿。\n2. 使用 T4（Ø8.5 钻头）在 X15 Y20 和 X45 Y20 处用 G83 Q5 钻两个通孔，钻至 Z-20。",
     "pt-BR": "Bloco 70 × 50 × 20 na morsa, zero peça G54 no canto inferior esquerdo da peça acabada, face de cima em Z0.\n1. T2 (fresa Ø12): contorno externo 60 × 40, 8 mm de profundidade, com cantos R4, usando G41 D2 (entre em X0 Y-10, saia com G40).\n2. T4 (broca Ø8,5): dois furos passantes em X15 Y20 e X45 Y20 até Z-20, com G83 Q5.",
     "es": "Bloque 70 × 50 × 20 en la mordaza, cero pieza G54 en la esquina inferior izquierda de la pieza acabada, cara superior en Z0.\n1. T2 (fresa Ø12): contorno exterior 60 × 40, 8 mm de profundidad, con esquinas R4, usando G41 D2 (entre en X0 Y-10, salga con G40).\n2. T4 (broca Ø8,5): dos agujeros pasantes en X15 Y20 y X45 Y20 hasta Z-20, con G83 Q5."
   },

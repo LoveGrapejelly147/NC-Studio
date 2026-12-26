@@ -1,4 +1,5 @@
 import { isLathe, type Control, type Machine, type ToolLibrary } from '@core/index'
+import { machineText } from '@i18n/machineText'
 import { useI18n } from '../i18n'
 
 export interface SetupChoice {
@@ -20,7 +21,7 @@ interface Props {
 
 /** Machine, control and tool library pickers; controls are limited to the machine's kind. */
 export function SetupPicker({ machines, controls, libraries, value, onChange }: Props) {
-  const { t, l } = useI18n()
+  const { lang, t, l } = useI18n()
   const machine = machines.find((m) => m.id === value.machineId)
   const kind = isLathe(machine) ? 'lathe' : 'mill'
   const pickMachine = (id: string) => {
@@ -35,12 +36,12 @@ export function SetupPicker({ machines, controls, libraries, value, onChange }: 
         <select value={value.machineId} onChange={(e) => pickMachine(e.target.value)}>
           <optgroup label={t('machineGroup.lathe')}>
             {machines.filter(isLathe).map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
+              <option key={m.id} value={m.id}>{machineText(m.name, lang)}</option>
             ))}
           </optgroup>
           <optgroup label={t('machineGroup.mill')}>
             {machines.filter((m) => !isLathe(m)).map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
+              <option key={m.id} value={m.id}>{machineText(m.name, lang)}</option>
             ))}
           </optgroup>
         </select>
@@ -51,7 +52,7 @@ export function SetupPicker({ machines, controls, libraries, value, onChange }: 
           {controls
             .filter((c) => c.machineType === kind)
             .map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
+              <option key={c.id} value={c.id}>{machineText(c.name, lang)}</option>
             ))}
         </select>
       </label>

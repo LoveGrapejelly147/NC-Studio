@@ -32,6 +32,7 @@
       "id": "S1",
       "name": {
         "en": "Spindle",
+        "zh-CN": "主轴",
         "pt-BR": "Eixo-árvore",
         "es": "Husillo"
       },
@@ -52,6 +53,7 @@
   "defaultTools": "machining-center",
   "notes": {
     "en": "Manual PA09403B — Fanuc 0i-MF Plus. Rapid 30 m/min is from the manual. Travels, maximum spindle speed and magazine size are reference values not given in the programming manual: check them on the machine plate. The optional 4th axis (A) is not included. Table: catalog length, width and T-slots; top (machine Z of the table face) and center (machine X/Y over its middle) are estimates in the frame of the example work offsets, to be checked on the machine.",
+    "zh-CN": "PA09403B 手册对应 Fanuc 0i-MF Plus，快移速度 30 m/min 取自该手册。编程手册未给出行程、主轴最高转速和刀库容量，此处仅列参考值，请核对机床铭牌。配置未包含选配的第 4 轴（A 轴）。工作台长度、宽度和 T 形槽参数取自样本。台面高度 top（机床 Z 坐标）和中心位置 center（机床 X/Y 坐标）按示例中的工件坐标系偏置估算，需在实机上核实。",
     "pt-BR": "Manual PA09403B — Fanuc 0i-MF Plus. O rápido de 30 m/min está no manual. Cursos, rotação máxima e tamanho do magazine são valores de referência que o manual de programação não traz: conferir na placa da máquina. O 4º eixo (A), opcional, não está incluído. Mesa: comprimento, largura e ranhuras T de catálogo; top (Z de máquina da face da mesa) e center (X/Y de máquina sobre o meio dela) são estimativas no referencial dos zeros de peça dos exemplos, a conferir na máquina.",
     "es": "Manual PA09403B — Fanuc 0i-MF Plus. El rápido de 30 m/min está en el manual. Recorridos, velocidad máxima y tamaño del almacén son valores de referencia que el manual de programación no trae: verificar en la placa de la máquina. El 4º eje (A), opcional, no está incluido. Mesa: largo, ancho y ranuras T de catálogo; top (Z de máquina de la cara de la mesa) y center (X/Y de máquina sobre su centro) son estimaciones en el sistema de los ceros de pieza de los ejemplos, a verificar en la máquina."
   },

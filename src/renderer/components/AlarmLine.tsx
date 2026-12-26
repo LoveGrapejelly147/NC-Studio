@@ -1,4 +1,5 @@
 import type { Diagnostic } from '@core/index'
+import { alarmText } from '@i18n/machineText'
 import { useI18n } from '../i18n'
 
 /**
@@ -6,13 +7,13 @@ import { useI18n } from '../i18n'
  * text; the full message is on the MESSAGE page (and in the feature tree). Click goes to the block.
  */
 export function AlarmLine({ alarm, onGo }: { alarm: Diagnostic | undefined; onGo: (d: Diagnostic) => void }) {
-  const { t } = useI18n()
+  const { lang, t } = useI18n()
   if (!alarm) return null
   return (
     <button className="alarm-line" title={t('alarm.goHint')} onClick={() => onGo(alarm)}>
       <b>ALM</b>
       <span className="code">{alarm.alarm?.code ?? t('severity.alarm')}</span>
-      <span className="text">{alarm.alarm?.message ?? t(`diag.${alarm.code}`, alarm.params)}</span>
+      <span className="text">{alarmText(alarm, lang) ?? t(`diag.${alarm.code}`, alarm.params)}</span>
       <span className="where">{t('alarm.line', { line: alarm.line + 1 })}</span>
     </button>
   )

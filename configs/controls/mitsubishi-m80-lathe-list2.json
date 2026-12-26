@@ -42,6 +42,7 @@
       "function": "data-setting",
       "description": {
         "en": "Programmable data input",
+        "zh-CN": "可编程数据输入",
         "pt-BR": "Entrada de dados programável",
         "es": "Entrada de datos programable"
       }
@@ -53,6 +54,7 @@
       "function": "polar-on",
       "description": {
         "en": "Polar coordinate interpolation (milling mode)",
+        "zh-CN": "极坐标插补（铣削模式）",
         "pt-BR": "Interpolação por coordenadas polares",
         "es": "Interpolación en coordenadas polares"
       }
@@ -91,6 +93,7 @@
       "function": "not-simulated",
       "description": {
         "en": "Return to tool change position",
+        "zh-CN": "返回换刀位置",
         "pt-BR": "Retorno à posição de troca de ferramenta",
         "es": "Retorno a la posición de cambio"
       }
@@ -102,6 +105,7 @@
       "function": "thread-cut",
       "description": {
         "en": "Thread cutting",
+        "zh-CN": "螺纹切削",
         "pt-BR": "Corte de rosca",
         "es": "Roscado"
       }
@@ -131,6 +135,7 @@
       "function": "not-simulated",
       "description": {
         "en": "Nose radius compensation, automatic direction",
+        "zh-CN": "刀尖圆弧半径补偿，自动判断方向",
         "pt-BR": "Compensação da ponta com direção automática",
         "es": "Compensación de punta con dirección automática"
       }
@@ -139,6 +144,7 @@
       "function": "set-origin",
       "description": {
         "en": "Spindle speed clamp / coordinate system",
+        "zh-CN": "主轴转速限制或坐标系设置",
         "pt-BR": "Limite de rotação / sistema de coordenadas",
         "es": "Límite de velocidad / coordenadas"
       }
@@ -228,6 +234,7 @@
       "function": "drill",
       "description": {
         "en": "Deep hole drilling (Z axis)",
+        "zh-CN": "深孔钻削（Z 轴）",
         "pt-BR": "Furação profunda (eixo Z)",
         "es": "Taladrado profundo (eje Z)"
       }
@@ -236,6 +243,7 @@
       "function": "tap",
       "description": {
         "en": "Tapping (Z axis)",
+        "zh-CN": "攻丝（Z 轴）",
         "pt-BR": "Rosqueamento (eixo Z)",
         "es": "Roscado (eje Z)"
       }
@@ -247,6 +255,7 @@
       "function": "radial-drill",
       "description": {
         "en": "Deep hole drilling (X axis)",
+        "zh-CN": "深孔钻削（X 轴）",
         "pt-BR": "Furação profunda (eixo X)",
         "es": "Taladrado profundo (eje X)"
       }
@@ -317,6 +326,7 @@
       "function": "other",
       "description": {
         "en": "Spindle orientation (machine maker)",
+        "zh-CN": "主轴定向（由机床制造商定义）",
         "pt-BR": "Orientação do fuso (fabricante da máquina)",
         "es": "Orientación del husillo (fabricante)"
       }

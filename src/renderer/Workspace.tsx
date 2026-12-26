@@ -53,6 +53,7 @@ import type { ViewKind } from './views'
 import { ViewToolbar } from './components/ViewToolbar'
 import { FeatureTree } from './components/FeatureTree'
 import { AlarmLine } from './components/AlarmLine'
+import { alarmText, machineText } from '@i18n/machineText'
 import { useI18n } from './i18n'
 import { useCodePanel } from './useCodePanel'
 import { useDisplayOptions } from './useDisplayOptions'
@@ -124,7 +125,7 @@ interface Props {
 
 /** One open document: its program, machine, setup and simulation, shown in the machine or 3D model layout. */
 export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, onState, ref }: Props) {
-  const { t, l } = useI18n()
+  const { lang, t, l } = useI18n()
   const platform = usePlatform()
   // Everything the document starts with comes from what was opened
   const [start] = useState(() => documentStart(init, cfg, EXERCISES, templateTexts(t)))
@@ -712,8 +713,8 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
             <aside className="model-left">
               <FeatureTree
                 program={program.name}
-                machine={machine?.name ?? ''}
-                control={control?.name ?? ''}
+                machine={machineText(machine?.name ?? '', lang)}
+                control={machineText(control?.name ?? '', lang)}
                 stock={stockSummary(t, setup.stock)}
                 offsets={Object.keys(setup.workOffsets)}
                 tools={setup.tools?.tools.map((x) => ({ number: x.number, name: l(x.name) })) ?? []}
@@ -752,7 +753,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
                 <div className="mp-screen">
                   <AlarmLine alarm={stoppedBy} onGo={jumpToDiagnostic} />
                   <div className="cnc-title">
-                    <b>{PAGE_TITLES[screen]}</b>
+                    <b>{machineText(PAGE_TITLES[screen], lang)}</b>
                     <span className="spacer" />
                     {mdiNotice && <span className="mdi-notice">{t('mdi.needEdit')}</span>}
                     <span className={`mode-box ${mode}`}>{mode === 'edit' ? 'EDIT' : 'MEM'}</span>
@@ -796,7 +797,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
                                 {stoppedBy && (
                                   <div className="alarm-detail">
                                     <b>{stoppedBy.alarm?.code ?? t('severity.alarm')}</b>
-                                    {stoppedBy.alarm?.message && <span className="machine-msg">{stoppedBy.alarm.message}</span>}
+                                    {stoppedBy.alarm?.message && <span className="machine-msg">{alarmText(stoppedBy, lang)}</span>}
                                     <span>{t(`diag.${stoppedBy.code}`, stoppedBy.params)}</span>
                                     <button className="btn tiny" onClick={() => jumpToDiagnostic(stoppedBy)}>
                                       {t('alarm.line', { line: stoppedBy.line + 1 })} →
@@ -870,7 +871,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
           {t('header.machine')}
           <select value={machineId} onChange={(e) => changeMachine(e.target.value)}>
             {cfg.machines.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
+              <option key={m.id} value={m.id}>{machineText(m.name, lang)}</option>
             ))}
           </select>
         </label>
@@ -880,7 +881,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
             {cfg.controls
               .filter((c) => c.machineType === kind || c.id === controlId)
               .map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>{machineText(c.name, lang)}</option>
               ))}
           </select>
         </label>

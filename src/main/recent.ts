@@ -33,7 +33,6 @@ export function hasRecent(path: string): boolean {
 export function addRecent(path: string): void {
   const kind: RecentItem['kind'] = extname(path).toLowerCase() === '.cncsim' ? 'project' : 'program'
   items = [{ path, name: basename(path), kind, openedAt: Date.now() }, ...items.filter((i) => i.path !== path)].slice(0, MAX)
-  app.addRecentDocument(path)
   void save()
 }
 

@@ -3,11 +3,13 @@
   "version": 1,
   "title": {
     "en": "E01 · Shaft with two diameters (G00/G01)",
+    "zh-CN": "E01 · 两段不同直径的阶梯轴（G00/G01）",
     "pt-BR": "E01 · Eixo com dois diâmetros (G00/G01)",
     "es": "E01 · Eje con dos diámetros (G00/G01)"
   },
   "statement": {
     "en": "Bar Ø50, face at Z1. Part zero on the finished face (Z0).\n1. Face to Z0 (already in the program).\n2. Rough Ø40 to Z-30 and Ø30 to Z-15, in passes of up to 4 mm on the diameter, leaving 0.6 mm for finishing.\n3. Finish with T02: Ø30 with a 1 × 45° chamfer at the face, shoulder to Ø40, Ø40 to Z-30.\nUse only G00 and G01 (the ,C chamfer is allowed).",
+    "zh-CN": "棒料直径 Ø50，毛坯端面位于 Z1。工件零点设在精加工后的端面（Z0）。\n1. 车端面至 Z0（程序已包含此工步）。\n2. 粗车 Ø40 段至 Z-30、Ø30 段至 Z-15。每刀直径减小量不超过 4 mm，留 0.6 mm 精加工余量。\n3. 用 T02 精车。在 Ø30 段端面加工 1 × 45° 倒角，车轴肩至 Ø40，再沿 Ø40 外圆车至 Z-30。\n只允许使用 G00 和 G01（可使用 ,C 倒角）。",
     "pt-BR": "Barra Ø50, face em Z1. Zero peça na face acabada (Z0).\n1. Faceie até Z0 (já está no programa).\n2. Desbaste Ø40 até Z-30 e Ø30 até Z-15, em passes de até 4 mm no diâmetro, deixando 0,6 mm para o acabamento.\n3. Acabe com a T02: Ø30 com chanfro 1 × 45° na face, encosto até Ø40, Ø40 até Z-30.\nUse só G00 e G01 (o chanfro ,C pode).",
     "es": "Barra Ø50, cara en Z1. Cero pieza en la cara acabada (Z0).\n1. Refrente hasta Z0 (ya está en el programa).\n2. Desbaste Ø40 hasta Z-30 y Ø30 hasta Z-15, en pasadas de hasta 4 mm en diámetro, dejando 0,6 mm para el acabado.\n3. Acabe con T02: Ø30 con chaflán 1 × 45° en la cara, escalón hasta Ø40, Ø40 hasta Z-30.\nUse solo G00 y G01 (se permite el chaflán ,C)."
   },

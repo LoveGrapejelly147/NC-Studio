@@ -3,6 +3,7 @@
   "version": 1,
   "description": {
     "en": "Two fixtures · Haas VF-2, Haas NGC · G154 P1/P2 and G110/G111 work offsets, local subprograms M97, automatic corner radius ,R",
+    "zh-CN": "双夹具装夹 · Haas VF-2，Haas NGC · G154 P1/P2 和 G110/G111 工件坐标系偏置、M97 局部子程序、,R 自动倒圆。",
     "pt-BR": "Duas fixações · Haas VF-2, Haas NGC · zeros G154 P1/P2 e G110/G111, subprogramas locais M97, cantos com raio automático ,R",
     "es": "Dos fijaciones · Haas VF-2, Haas NGC · ceros G154 P1/P2 y G110/G111, subprogramas locales M97, radio de esquina automático ,R"
   },

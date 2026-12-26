@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import type { ChuckCollision, ConfigIssue, Diagnostic, HolderCollision } from '@core/index'
+import { alarmText } from '@i18n/machineText'
 import { useI18n } from '../i18n'
 import { configIssueText } from '../messages'
 
@@ -19,7 +20,7 @@ interface MessagesProps {
  * program can bring thousands of messages that would all be drawn again each time.
  */
 export const Messages = memo(function Messages({ issues, diagnostics, collisions, chuckCollisions, onDiagnostic, onMove, bare }: MessagesProps) {
-  const { t } = useI18n()
+  const { lang, t } = useI18n()
   const count = diagnostics.length + issues.length + collisions.length + chuckCollisions.length
   return (
     <div className={bare ? 'messages' : 'block'}>
@@ -39,7 +40,7 @@ export const Messages = memo(function Messages({ issues, diagnostics, collisions
         <button key={k} className={`msg ${d.severity}`} onClick={() => onDiagnostic(d)}>
           <b>{d.alarm?.code ?? t(`severity.${d.severity}`)}</b>
           <span>
-            L{d.line + 1} · {d.alarm?.message && <strong>{d.alarm.message} · </strong>}
+            L{d.line + 1} · {d.alarm?.message && <strong>{alarmText(d, lang)} · </strong>}
             {t(`diag.${d.code}`, d.params)}
           </span>
         </button>

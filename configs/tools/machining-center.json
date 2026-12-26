@@ -1,29 +1,29 @@
 {
   "id": "machining-center",
-  "name": { "en": "Machining center BT40 (examples)", "pt-BR": "Centro de usinagem BT40 (exemplos)", "es": "Centro de mecanizado BT40 (ejemplos)" },
+  "name": { "en": "Machining center BT40 (examples)", "zh-CN": "加工中心 BT40 刀具（示例）", "pt-BR": "Centro de usinagem BT40 (exemplos)", "es": "Centro de mecanizado BT40 (ejemplos)" },
   "units": "mm",
   "holders": [
     {
       "id": "bt40-shell-mill",
-      "name": { "en": "BT40 shell mill arbor Ø22", "pt-BR": "Cone BT40 porta-cabeçote Ø22", "es": "Cono BT40 portafresas Ø22" },
+      "name": { "en": "BT40 shell mill arbor Ø22", "zh-CN": "BT40 套式铣刀杆 Ø22", "pt-BR": "Cone BT40 porta-cabeçote Ø22", "es": "Cono BT40 portafresas Ø22" },
       "standard": "BT40",
       "profile": [[31.75, 0], [31.75, 27], [24, 27], [24, 60]]
     },
     {
       "id": "bt40-weldon-12",
-      "name": { "en": "BT40 Weldon holder Ø12", "pt-BR": "Cone BT40 Weldon Ø12", "es": "Cono BT40 Weldon Ø12" },
+      "name": { "en": "BT40 Weldon holder Ø12", "zh-CN": "BT40 Weldon 侧固式刀柄 Ø12", "pt-BR": "Cone BT40 Weldon Ø12", "es": "Cono BT40 Weldon Ø12" },
       "standard": "BT40",
       "profile": [[31.75, 0], [31.75, 27], [22, 27], [22, 80]]
     },
     {
       "id": "bt40-er32",
-      "name": { "en": "BT40 taper with ER32 collet", "pt-BR": "Cone BT40 com pinça ER32", "es": "Cono BT40 con pinza ER32" },
+      "name": { "en": "BT40 taper with ER32 collet", "zh-CN": "BT40 锥柄配 ER32 弹簧夹头", "pt-BR": "Cone BT40 com pinça ER32", "es": "Cono BT40 con pinza ER32" },
       "standard": "BT40",
       "profile": [[31.75, 0], [31.75, 27], [25, 27], [25, 60], [20, 60], [20, 75]]
     },
     {
       "id": "bt40-er16-slim",
-      "name": { "en": "BT40 slim ER16 extension", "pt-BR": "Cone BT40 com extensão fina ER16", "es": "Cono BT40 con extensión fina ER16" },
+      "name": { "en": "BT40 slim ER16 extension", "zh-CN": "BT40 细长型 ER16 延长刀柄", "pt-BR": "Cone BT40 com extensão fina ER16", "es": "Cono BT40 con extensión fina ER16" },
       "standard": "BT40",
       "profile": [[31.75, 0], [31.75, 27], [16, 27], [16, 70], [11, 70], [11, 100]]
     }
@@ -32,7 +32,7 @@
     {
       "number": 1,
       "offset": 1,
-      "name": { "en": "Ø50 face mill", "pt-BR": "Cabeçote fresador Ø50", "es": "Planeadora Ø50" },
+      "name": { "en": "Ø50 face mill", "zh-CN": "Ø50 面铣刀", "pt-BR": "Cabeçote fresador Ø50", "es": "Planeadora Ø50" },
       "type": "flat-endmill",
       "diameter": 50,
       "length": 45,
@@ -43,7 +43,7 @@
     {
       "number": 2,
       "offset": 2,
-      "name": { "en": "Ø12 endmill (roughing and contour)", "pt-BR": "Fresa de topo Ø12 (desbaste e contorno)", "es": "Fresa plana Ø12 (desbaste y contorno)" },
+      "name": { "en": "Ø12 endmill (roughing and contour)", "zh-CN": "Ø12 立铣刀（粗铣和轮廓铣削）", "pt-BR": "Fresa de topo Ø12 (desbaste e contorno)", "es": "Fresa plana Ø12 (desbaste y contorno)" },
       "type": "flat-endmill",
       "diameter": 12,
       "length": 45,
@@ -54,7 +54,7 @@
     {
       "number": 3,
       "offset": 3,
-      "name": { "en": "Ø10 spot drill 90°", "pt-BR": "Broca de centro Ø10 90°", "es": "Broca de punto Ø10 90°" },
+      "name": { "en": "Ø10 spot drill 90°", "zh-CN": "Ø10 定位钻 90°", "pt-BR": "Broca de centro Ø10 90°", "es": "Broca de punto Ø10 90°" },
       "type": "chamfer-mill",
       "diameter": 10,
       "length": 40,
@@ -65,7 +65,7 @@
     {
       "number": 4,
       "offset": 4,
-      "name": { "en": "Ø8.5 drill (M10 tap drill)", "pt-BR": "Broca Ø8,5 (furo para M10)", "es": "Broca Ø8,5 (para roscar M10)" },
+      "name": { "en": "Ø8.5 drill (M10 tap drill)", "zh-CN": "Ø8.5 钻头（M10 螺纹底孔）", "pt-BR": "Broca Ø8,5 (furo para M10)", "es": "Broca Ø8,5 (para roscar M10)" },
       "type": "drill",
       "diameter": 8.5,
       "length": 75,
@@ -76,7 +76,7 @@
     {
       "number": 5,
       "offset": 5,
-      "name": { "en": "M10×1.5 tap", "pt-BR": "Macho M10×1,5", "es": "Macho M10×1,5" },
+      "name": { "en": "M10×1.5 tap", "zh-CN": "M10×1.5 丝锥", "pt-BR": "Macho M10×1,5", "es": "Macho M10×1,5" },
       "type": "tap",
       "diameter": 10,
       "length": 70,
@@ -86,7 +86,7 @@
     {
       "number": 6,
       "offset": 6,
-      "name": { "en": "Ø6 ball endmill (engraving)", "pt-BR": "Fresa esférica Ø6 (gravação)", "es": "Fresa esférica Ø6 (grabado)" },
+      "name": { "en": "Ø6 ball endmill (engraving)", "zh-CN": "Ø6 球头立铣刀（雕刻）", "pt-BR": "Fresa esférica Ø6 (gravação)", "es": "Fresa esférica Ø6 (grabado)" },
       "type": "ball-endmill",
       "diameter": 6,
       "length": 40,
@@ -97,7 +97,7 @@
     {
       "number": 7,
       "offset": 7,
-      "name": { "en": "Ø8 endmill, long (deep slot)", "pt-BR": "Fresa de topo Ø8 longa (rasgo fundo)", "es": "Fresa plana Ø8 larga (ranura profunda)" },
+      "name": { "en": "Ø8 endmill, long (deep slot)", "zh-CN": "Ø8 加长立铣刀（深槽）", "pt-BR": "Fresa de topo Ø8 longa (rasgo fundo)", "es": "Fresa plana Ø8 larga (ranura profunda)" },
       "type": "flat-endmill",
       "diameter": 8,
       "length": 36,

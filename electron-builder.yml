@@ -1,19 +1,16 @@
-appId: com.cncsimulator.app
-productName: CNC Simulator
+appId: cn.ncstudio.training.desktop
+productName: 数控实训室
 directories:
   output: dist
   buildResources: build
-# No spaces: GitHub renames release assets with spaces, which breaks the updater's latest*.yml links
 artifactName: ${name}-${version}-${arch}.${ext}
-# Written into the app (app-update.yml) so electron-updater knows where to look; CI uploads the files
-publish:
-  provider: github
-  owner: ismael-figueiredo
-  repo: cnc-simulator
+publish: null
 files:
   - out/**
   - package.json
 extraResources:
+  - from: LICENSE
+    to: LICENSE-NC-Studio.txt
   - from: configs
     to: configs
   - from: examples
@@ -35,8 +32,8 @@ nsis:
   installerSidebar: build/installerSidebar.bmp
   uninstallerSidebar: build/uninstallerSidebar.bmp
   installerHeader: build/installerHeader.bmp
-  # Installer languages follow the app: Portuguese (Brazil), English, Spanish
-  installerLanguages: [pt_BR, en_US, es_ES]
+  # Installer languages follow the app: Simplified Chinese, English, Portuguese and Spanish
+  installerLanguages: [zh_CN, en_US, pt_BR, es_ES]
   multiLanguageInstaller: true
 # Phase 6: open programs by double-clicking them
 # fileAssociations:

@@ -3,6 +3,7 @@
   "version": 1,
   "description": {
     "en": "ANSI 40 sprocket · Romi E280, Fanuc 21i-TB · live tool, Macro B, G12.1 and G41/G42",
+    "zh-CN": "ANSI 40 链轮 · Romi E280，Fanuc 21i-TB · 动力刀具、宏程序 B、G12.1 和 G41/G42。",
     "pt-BR": "Coroa ANSI 40 · Romi E280, Fanuc 21i-TB · ferramenta acionada, Macro B, G12.1 e G41/G42",
     "es": "Piñón ANSI 40 · Romi E280, Fanuc 21i-TB · herramienta motorizada, Macro B, G12.1 y G41/G42"
   },
