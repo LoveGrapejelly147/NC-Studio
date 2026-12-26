@@ -46,7 +46,9 @@ export function createHeightfield(s: Stock, zero: Vec3): Heightfield {
 export function createProfile(s: Stock, zero: Vec3): TurnProfile {
   const o = stockOrigin(s, zero)
   const { length: L, diameter } = stockSize(s)
-  const cell = Math.max(0.1, L / 400)
+  // Keep decimal drawing dimensions on grid for the small training blanks.
+  // At most 1201 samples, with a 0.1 mm pitch for up to 120 mm length.
+  const cell = Math.max(1, Math.ceil(L / 120)) / 10
   const n = Math.ceil(L / cell) + 1
   const radius = diameter / 2
   return { face: o[2], cell, radius, radii: new Float32Array(n).fill(radius) }
@@ -126,10 +128,15 @@ export function cutProfile(p: TurnProfile, m: Move): boolean {
   // The programmed point is the turned surface (nose radius compensation is not drawn on lathes)
   for (const [x, y, z] of samples(m.points, p.cell)) {
     const i = Math.round((p.face - z) / p.cell)
-    if (i >= p.radii.length) continue
+    // Same edge convention as the 3D blade. A right-hand grooving insert extends in +Z.
+    const other = m.grooveWidth ? Math.round((p.face - z - m.grooveWidth) / p.cell) : i
+    const begin = Math.max(0, Math.min(i, other))
+    const end = Math.min(p.radii.length - 1, Math.max(i, other))
+    if (begin >= p.radii.length) continue
     const r = Math.hypot(x, y)
-    if (i >= 0 && r < (p.radii[i] ?? p.radius)) {
-      p.radii[i] = r
+    for (let j = begin; j <= end; j++) {
+      if (r >= (p.radii[j] ?? p.radius)) continue
+      p.radii[j] = r
       changed = true
     }
     if (r <= FACED_TO_CENTER) faced = Math.max(faced, Math.min(i, p.radii.length - 1))

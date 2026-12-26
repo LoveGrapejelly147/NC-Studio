@@ -1,0 +1,17 @@
+{
+  "format": "cnc-simulator-project",
+  "version": 1,
+  "description": {
+    "zh-CN": "L01 阶梯轴 · 二轴教学车床 · 直径编程，右端面向左 25 mm 从 Ø40 车至 Ø30。先检查装夹、上电并回参考点。",
+    "en": "L01 stepped shaft · X in diameter, Ø40 to Ø30 over 25 mm from the right face."
+  },
+  "program": "L01_阶梯轴.nc",
+  "machine": "nc-training-lathe",
+  "control": "fanuc-0i-tf-system-b",
+  "stock": {"shape": "cylinder", "diameter": 40, "length": 80, "grip": 15, "color": "#acbac4"},
+  "workOffsets": {"G54": {"X": -140, "Z": -100}},
+  "toolOffsets": {
+    "1": {"x": 0, "xWear": 0, "z": 0, "zWear": 0, "nose": 0.8, "tip": 3},
+    "2": {"x": 0, "xWear": 0, "z": 0, "zWear": 0, "nose": 0.4, "tip": 3}
+  }
+}

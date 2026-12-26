@@ -7,6 +7,13 @@ import type { Vec3 } from '../types'
 // tools, stock and work offsets. The program stays a separate file next to it.
 
 export const StockSchema = StockShapeSchema.extend({
+  /** Axial grip in mm for teaching lathe stock. Omission keeps the automatic chuck. */
+  grip: z.number().positive().optional(),
+  /** Probe positions along the bar from the right face and teaching targets, all in mm. */
+  latheProbe: z.object({
+    small: z.number().nonnegative(), large: z.number().nonnegative(), step: z.number().nonnegative(), groove: z.number().nonnegative(),
+    d1: z.number().positive(), d2: z.number().positive(), length: z.number().positive(), width: z.number().positive(), tolerance: z.number().nonnegative()
+  }).optional(),
   /** CSS color of the material, e.g. "#9aa6b1". */
   color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
   /** Shift of the stock from its work zero, in mm. */

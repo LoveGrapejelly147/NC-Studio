@@ -485,6 +485,10 @@ export function simulate(input: SimulationInput): SimulationResult {
     if (calls.length) m.callPath = calls.map((call) => blocks[call.ret - 1]?.line ?? -1)
     const iteration = executionCounts.get(pc)
     if (iteration && iteration > 1) m.iteration = iteration
+    if (latheControl && kind === 'feed') {
+      const insert = tools?.tools.find((t) => t.number === st.tool)
+      if (insert?.type === 'grooving') m.grooveWidth = insert.diameter * (insert.hand === 'left' ? -1 : 1)
+    }
     moves.push(m)
     if (moves.length > maxMoves) fatal('too-many-moves', { max: maxMoves })
     return m

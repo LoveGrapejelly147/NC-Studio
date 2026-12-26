@@ -1,0 +1,23 @@
+{
+  "id": "nc-training-lathe",
+  "name": "NC L-2 · 二轴教学车床",
+  "manufacturer": "NC Studio",
+  "type": "lathe",
+  "kinematics": "lathe-xz",
+  "axes": [
+    {"name": "X", "type": "linear", "min": -142, "max": 0, "rapid": 10000, "diameter": true},
+    {"name": "Z", "type": "linear", "min": -300, "max": 0, "rapid": 10000}
+  ],
+  "spindles": [{"id": "S1", "name": {"zh-CN": "主轴", "en": "Main spindle"}, "type": "main", "maxRpm": 2500}],
+  "turret": {"positions": 8, "type": "disc"},
+  "toolChangePosition": {"X": 140, "Z": 100},
+  "defaultControl": "fanuc-0i-tf-system-b",
+  "defaultTools": "lathe-turning",
+  "defaultStock": {"shape": "cylinder", "diameter": 40, "length": 80},
+  "chuck": {"diameter": 160, "length": 72, "jaws": 3, "jawHeight": 34, "jawWidth": 20, "jawLength": 20, "bore": 45},
+  "tailstock": {"quillDiameter": 44, "retract": 65},
+  "notes": {
+    "zh-CN": "教学配置，非实机参数。X 按直径编程。原点设在棒料右端中心，机床零点对应 X140 Z100，允许工件坐标 X −2 至 140、Z −200 至 100 mm。三爪卡盘体直径 160 mm，夹持轴向上限 20 mm。装夹及换刀检查按教学模型尺寸计算。",
+    "en": "Teaching configuration only. X is diameter. Machine zero at part X140 Z100. The modeled chuck has a 160 mm body and up to 20 mm grip."
+  }
+}

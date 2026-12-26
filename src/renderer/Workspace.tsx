@@ -34,6 +34,10 @@ import {
 } from '@core/index'
 import type { MenuCommand } from '../preload/api'
 import { EXERCISES, isExample, type BundledConfigs, type Program } from './bundled'
+import { LatheTraining } from './training/LatheTraining'
+import { LatheExtras } from './training/LatheExtras'
+import { Interlock, StopKey, teachingMachine, useInterlock } from './training/Interlock'
+import type { TrainingProps } from './training/types'
 import { TracePanel, type TraceChoice } from './components/TracePanel'
 import type { SurfaceTrace } from './surfaceTrace'
 import { CodeView } from './components/CodeView'
@@ -163,7 +167,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const { fontSize, codeWidth, changeFont, startResize, resetWidth } = useCodePanel()
   const [stale, setStale] = useState(false)
   const [trace, setTrace] = useState<TraceChoice | null>(null)
-  const [side, setSide] = useState<'status' | 'job' | 'trace' | 'diagnostics'>('status')
+  const [side, setSide] = useState<'status' | 'job' | 'trace' | 'diagnostics' | 'lab'>(teachingMachine(machineId) ? 'lab' : 'status')
   const [hidden, setHidden] = useState({ code: false, view: false, side: false, time: false })
   function reveal(next: typeof side) {
     setSide(next)
@@ -200,7 +204,23 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const startLine = useMemo(() => Math.max(0, lines.findIndex((l) => l.trim() !== '' && l.trim() !== '%')), [lines])
   // Simulated in the worker as soon as the tab opens (below), then played back like the control does
   const playback = usePlayback({ speed, singleBlock: panel.singleBlock, optionalStop: panel.optionalStop, breakpoints })
-  const { timeline: tl, time, playing, atReset, index, fraction, runState, ended, seek, seekMove, step, togglePlay, jumpToLine } = playback
+  const { timeline: tl, time, playing, atReset, index, fraction, runState, ended, seek, seekMove, jumpToLine } = playback
+  const rig = useInterlock(machineId, playback.pause, index)
+  function allowRun() {
+    if (stale || busy || mode !== 'mem') return false
+    if (rig.auto()) return true
+    reveal('lab')
+    return false
+  }
+  function togglePlay() {
+    if (playing) playback.pause()
+    else if (allowRun()) playback.togglePlay()
+  }
+  function step(dir: -1 | 1) {
+    if (dir > 0 && !allowRun()) return
+    rig.clearManual()
+    playback.step(dir)
+  }
   const result = tl?.result ?? null
   const moves = result?.moves ?? NO_MOVES
   function invalidateRun() {
@@ -347,6 +367,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
     const m = cfg.machines.find((x) => x.id === id)
     const c = cfg.controls.find((x) => x.id === m?.defaultControl) ?? control
     setMachineId(id)
+    if (teachingMachine(id)) reveal('lab')
     if (c) setControlId(c.id)
     // Another machine brings its own stock; tools stay unless the machine kind changes
     // (lathe tools on a machining center make no sense, and the other way round)
@@ -459,8 +480,9 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const maxLiveRpm = machine?.spindles.find((s) => s.type === 'live')?.maxRpm ?? 0
 
   // ---- tool in the spindle, holder and possible holder collisions ----
-  const toolTip = move ? pointAlong(move, fraction) : null
-  const libraryTool = move ? setup.tools?.tools.find((x) => x.number === move.state.tool) : undefined
+  const activeTool = rig.props.manualTool ?? move?.state.tool ?? (rig.teaching && lathe ? 1 : undefined)
+  const toolTip = rig.props.manualTip ?? (move ? pointAlong(move, fraction) : null)
+  const libraryTool = setup.tools?.tools.find(x => x.number === activeTool)
   // A T word without a library entry still gets a body, sized by the compensation radius
   const currentTool: Tool | undefined =
     libraryTool ?? (move && move.state.tool > 0 ? { number: move.state.tool, name: '', type: 'flat-endmill', diameter: Math.max(1, move.toolRadius * 2), length: 40 } : undefined)
@@ -654,10 +676,17 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
         )}
       </section>
   )
+  const training: TrainingProps | null = machine && (lathe && (rig.teaching || side === 'lab')) ? {
+    machine, setup, moves, index, fraction, playing, lines, stockZero, ...rig.props, pause: playback.pause,
+    seekMove: k => { rig.clearManual(); seekMove(k) },
+    apply: next => { setSetup(next); simulateWith(currentProgram(), machine, control, next) }
+  } : null
+  const labContent = training ? <LatheTraining {...training}/> : <p>请选择车床教学工程。</p>
   const stage = (
     <div className={`stage ${measuring ? 'measuring' : ''}`}>
       {machine && (
         <Viewport3D
+          extras={training && rig.teaching && display.holding ? <LatheExtras {...training}/> : null}
           machine={machine}
           stock={setup.stock}
           workOffsets={setup.workOffsets}
@@ -750,7 +779,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
       speed={speed}
       disabled={!result?.moves.length}
       runDisabled={mode === 'edit' || busy || stale}
-      onSeek={seek}
+      onSeek={at => { rig.clearManual(); seek(at) }}
       onTogglePlay={togglePlay}
       onStep={step}
       onSpeed={setSpeed}
@@ -784,6 +813,10 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
                 <button key={id} aria-pressed={!hidden[id]} onClick={() => setHidden(h => ({ ...h, [id]: !h[id] }))}>{label}</button>)}
               <button onClick={() => { resetWidth(); setHidden({ code: false, view: false, side: false, time: false }) }}>复位布局</button>
               <span className="wb-spacer" />
+              {rig.teaching && <>
+                <button className="rig-text" onClick={() => reveal('lab')} title={rig.blocked || rig.state.message}>{rig.blocked || (playing ? '实训中' : '联锁就绪')}</button>
+                <StopKey rig={rig}/>
+              </>}
               {stale ? <strong>旧结果已过期</strong> : <span>{index + 1} / {moves.length} 段</span>}
               <button className={messageCount ? 'wb-alert' : ''} onClick={() => reveal('diagnostics')}>诊断 {messageCount}</button>
             </nav>
@@ -796,9 +829,13 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
               </section>
               <aside className="wb-sidebar panel" hidden={hidden.side}>
                 <nav className="wb-tabs">
-                  {([['status','状态'],['job','工程'],['trace','追踪'],['diagnostics','诊断']] as const).map(([id,label]) =>
+                  {([['status','状态'],['job','工程'],['lab','实训'],['trace','追踪'],['diagnostics','诊断']] as const).map(([id,label]) =>
                     <button key={id} aria-pressed={side === id} onClick={() => reveal(id)}>{label}</button>)}
                 </nav>
+                <div className="wb-scroll" hidden={side !== 'lab'}>
+                  {rig.teaching && <Interlock rig={rig} playing={playing}/>}
+                  {labContent}
+                </div>
                 <div className="wb-scroll" hidden={side !== 'status'}>
                   <div className="wb-readout">
                     <div className="wb-row"><strong>{lathe ? '车削' : '铣削'}</strong><span>{programEnd?.code ?? (playing ? '运行' : atReset ? '待机' : '保持')}</span></div>
@@ -821,8 +858,10 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
                   select={(k, isolate) => {
                     if (mode === 'edit' || stale || busy) return
                     setTrace(prev => ({ ...prev, line: moves[k]?.line ?? -1, focus: k }))
-                    if (isolate) playback.runMove(k)
-                    else seekMove(k)
+                    rig.clearManual()
+                    if (isolate) {
+                      if (allowRun()) playback.runMove(k)
+                    } else seekMove(k)
                   }} clear={() => setTrace(null)} /></div>}
                 {side === 'diagnostics' && <div className="wb-scroll tree-messages">{stale || busy ? <p>旧结果已过期，等待重新计算</p> : messages(true)}</div>}
                 <div className="wb-scroll" hidden={side !== 'job'}>
@@ -861,6 +900,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
         ) : (
           // Machine screen: the control's display with its soft keys and MDI keys, over the operator panel
           <main className="machine-panel" style={{ '--code-w': `${codeWidth}px` } as CSSProperties}>
+            {rig.teaching && <div className="rig-head"><StopKey rig={rig}/><span>{rig.blocked || '联锁就绪'} · 编程工作台的实训栏提供上电与回零操作</span><div hidden>{labContent}</div></div>}
             <div className="mp-top">
               <div className="mp-display">
                 <div className="mp-screen">

@@ -1,0 +1,26 @@
+import type { Machine, Move, Vec3 } from '@core/index'
+import type { Setup } from '../project'
+
+export interface TrainingProps {
+  machine: Machine
+  setup: Setup
+  moves: readonly Move[]
+  index: number
+  fraction: number
+  playing: boolean
+  lines: readonly string[]
+  stockZero: Vec3
+  apply: (setup: Setup) => void
+  seekMove: (index: number) => void
+  pause: () => void
+  setBlock: (reason: string) => void
+  power: boolean
+  homed: boolean
+  doorOpen: boolean
+  estop: boolean
+  clamped: boolean
+  manualTip: Vec3 | null
+  setManualTip: (p: Vec3 | null) => void
+  manualTool?: number
+  setManualTool?: (slot: number) => void
+}

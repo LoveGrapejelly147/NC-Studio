@@ -106,6 +106,8 @@ export interface Move {
   compCancel?: boolean
   /** Thread cutting, tied to the spindle: the feed override does not apply, the spindle override does. */
   thread?: boolean
+  /** Grooving insert spans Z from its programmed edge to edge + signed width. */
+  grooveWidth?: number
 }
 
 export interface ToolUse {

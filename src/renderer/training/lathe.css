@@ -1,0 +1,24 @@
+.lt-lab { font-size:12px; line-height:1.55; color:var(--ink); overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+.lt-lab > header { font-weight:700; padding:9px 9px 4px }
+.lt-lab .lt-note { padding:0 9px 7px; margin:0; color:var(--muted) }
+.lt-lab details { border-top:1px solid var(--line) }
+.lt-lab details > summary { font-weight:600; cursor:pointer; padding:8px 9px; background:color-mix(in srgb,var(--accent) 6%,var(--panel)) }
+.lt-lab .lt-pad { padding:9px; display:grid; gap:7px; grid-template-columns:minmax(0,1fr) }
+.lt-lab .lt-pad p { margin:0; color:var(--muted) }
+.lt-lab .lt-pad [role=alert],.lt-lab .lt-note[role=alert],.lt-lab .lt-out { color:var(--alarm); font-weight:600 }
+.lt-lab .lt-pad [role=status] { color:var(--ink); background:var(--raised); border-left:3px solid var(--accent); padding:6px }
+.lt-lab .lt-row { display:flex; gap:5px; align-items:flex-end; flex-wrap:wrap }
+.lt-lab .lt-grid { display:grid; gap:5px; grid-template-columns:repeat(auto-fit,minmax(72px,1fr)) }
+.lt-lab label { min-width:0; flex:1 1 67px; display:grid; gap:2px; color:var(--muted) }
+.lt-lab :is(input,select) { color:var(--ink); background:var(--raised); min-width:0; border:1px solid var(--line); padding:4px 3px; border-radius:4px; font-size:12px; height:28px }
+.lt-lab .lt-row > input { flex:1 1 100px; font-family:var(--f-mono) }
+.lt-lab .btn.tiny { min-height:28px; font-size:12px; white-space:normal; padding:4px 6px }
+.lt-lab .lt-dro { font:13px/1.6 var(--f-mono); background:#112633; border-radius:5px; padding:6px 8px; color:#afdcf3 }
+.lt-lab .lt-values { width:100%; font:12px/1.6 var(--f-mono); border-collapse:collapse }
+.lt-lab .lt-values :is(th,td) { padding:3px 2px; text-align:right; border-bottom:1px solid var(--line) }
+.lt-lab .lt-values th:first-child { text-align:left }
+.lt-lab .lt-thread-list { display:grid; gap:4px; max-height:245px; overflow:auto }
+.lt-lab .lt-thread-list button { display:grid; gap:1px; padding:5px 8px; color:var(--ink); background:var(--raised); border:1px solid var(--line); text-align:left; border-radius:6px; cursor:pointer; font:12px/1.5 var(--f-ui) }
+.lt-lab .lt-thread-list button span { color:var(--muted) }
+.lt-lab .lt-thread-list button:is(:hover,.active) { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--raised)) }
+.lt-lab .lt-profile { width:100%; cursor:crosshair; border-radius:5px; background:#112633 }

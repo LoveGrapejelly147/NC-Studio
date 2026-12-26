@@ -309,7 +309,8 @@ export function chuckGeometry(s: Stock, zero: Vec3, chuck?: Machine['chuck']): C
   const o = stockOrigin(s, zero)
   const { diameter, length: L } = stockSize(s)
   const R = diameter / 2
-  const grip = Math.min(L * CHUCK.gripShare, chuck?.jawLength ?? CHUCK.jawLength)
+  const capacity = chuck?.jawLength ?? CHUCK.jawLength
+  const grip = Math.min(s.grip ?? L * CHUCK.gripShare, L, capacity)
   const jaw = chuck?.jawHeight ?? Math.min(CHUCK.jawHeightMax, Math.max(CHUCK.jawHeightMin, R * CHUCK.jawHeightShare))
   // A bar wider than the chuck still gets a body a little wider than itself
   const bodyRadius = chuck ? Math.max(chuck.diameter / 2, R + CHUCK.oversizeMargin) : R + jaw + CHUCK.bodyMargin

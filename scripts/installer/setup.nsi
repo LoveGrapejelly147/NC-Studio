@@ -12,14 +12,14 @@ ManifestDPIAware true
 !include "x64.nsh"
 !include "work\payload.nsh"
 
-Name "数控实训室 NC Studio 0.2.0"
+Name "数控实训室 NC Studio 0.3.0"
 OutFile "${SETUP_EXE}"
-InstallDir "$LOCALAPPDATA\NC-Studio-0.2.0"
-BrandingText "NC Studio 0.2.0  |  GPL-3.0-or-later"
-VIProductVersion 0.2.0.0
+InstallDir "$LOCALAPPDATA\NC-Studio-0.3.0"
+BrandingText "NC Studio 0.3.0  |  GPL-3.0-or-later"
+VIProductVersion 0.3.0.0
 VIAddVersionKey /LANG=2052 "ProductName" "数控实训室"
-VIAddVersionKey /LANG=2052 "ProductVersion" "0.2.0"
-VIAddVersionKey /LANG=2052 "FileVersion" "0.2.0.0"
+VIAddVersionKey /LANG=2052 "ProductVersion" "0.3.0"
+VIAddVersionKey /LANG=2052 "FileVersion" "0.3.0.0"
 VIAddVersionKey /LANG=2052 "FileDescription" "数控实训室 NC Studio 离线安装程序"
 VIAddVersionKey /LANG=2052 "LegalCopyright" "Based on CNC Simulator by Ismael Figueiredo, GPL-3.0-or-later"
 
@@ -69,7 +69,7 @@ Function .onInit
   StrCpy $LANGUAGE ${LANG_SIMPCHINESE}
   !insertmacro MUI_LANGDLL_DISPLAY
   ${Unless} ${RunningX64}
-    MessageBox MB_ICONSTOP|MB_OK "NC Studio 0.2.0 · Windows x64" /SD IDOK
+    MessageBox MB_ICONSTOP|MB_OK "NC Studio 0.3.0 · Windows x64" /SD IDOK
     SetErrorLevel 11
     Abort
   ${EndUnless}

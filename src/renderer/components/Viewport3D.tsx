@@ -368,8 +368,12 @@ export function Viewport3D({
     const box = new Box3().setFromPoints([new Vector3(...a), new Vector3(...b)])
     // A program with almost no moves still gets a view the size of the stock
     if (box.getSize(new Vector3()).length() < size) box.expandByScalar(size / 2)
+    if (machine.id === 'nc-training-lathe' && showHolding) {
+      box.expandByPoint(new Vector3(-90, -98, -165))
+      box.expandByPoint(new Vector3(250, 102, 155))
+    }
     return box
-  }, [result, lathe, size, stock, workOffsets])
+  }, [result, lathe, size, stock, workOffsets, machine.id, showHolding])
   // The operation picked in the feature tree, drawn bright over the path
   const highlighted = useMemo(
     () => {
