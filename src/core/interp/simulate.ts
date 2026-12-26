@@ -401,7 +401,9 @@ export function simulate(input: SimulationInput): SimulationResult {
     if (latheControl) {
       const e = offsetOf(st.offset)
       if (e.nose !== undefined) return e.nose + (e.noseWear ?? 0)
-    } else if (st.dNumber !== null) {
+    } else if (st.dNumber !== null && (siemens || st.cutterComp !== 40 || st.compStartPending !== null)) {
+      // A mill's modal D must not size later cuts in G40. Entry and lead-out
+      // still need the offset. Siemens D also selects the active cutting edge.
       const e = offsetOf(st.dNumber)
       if (e.radius !== undefined) return e.radius + (e.radiusWear ?? 0)
     }
