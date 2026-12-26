@@ -108,7 +108,7 @@ function LatheManual(p:MountedProps) {
     if (!ready || Object.values(entry).some(n=>!Number.isFinite(n))) return
     const problem=toolProblem(setup,active,entry)
     if(problem){setNotice(problem);return}
-    apply({...setup,toolOffsets:{...setup.toolOffsets,[slotKey]:entry}})
+    apply({...setup,toolOffsets:{...setup.toolOffsets,[slotKey]:entry}},true)
     setTrial(null)
     setNotice(nameOf(active)+' 刀补已回填。保存工程可保留本次改动。')
   }

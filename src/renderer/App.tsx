@@ -96,7 +96,7 @@ export function App() {
     setTabs((list) => (active?.kind === 'start' ? list.map((x) => (x.id === active.id ? tab : x)) : [...list, tab]))
     setActiveId(tab.id)
     // The first document ever opened shows the tour once
-    if (read(TOUR_KEY) !== '1') setTour(0)
+    if (read(TOUR_KEY) !== '1' && !(init.kind === 'project' && init.classroom)) setTour(0)
   }
   function newTab(s: StartSection = section) {
     const existing = tabs.find((x) => x.kind === 'start')
@@ -141,7 +141,7 @@ export function App() {
   const issueText = (i: ConfigIssue) =>
     i.kind === 'invalid-json' ? t('config.invalidJson', { source: i.source, message: i.message }) : t('config.issue', { source: i.source, path: i.path || t('config.root'), message: i.message })
   /** A project opens as it is; a program alone first asks for its machine and control. */
-  function openFile(f: OpenedFile, copy?: CopySource) {
+  function openFile(f: OpenedFile, copy?: CopySource, classroom=false) {
     if (f.encodingOptions?.length) {
       setUncertain(f)
       return
@@ -161,7 +161,7 @@ export function App() {
     if (platform.desktop && f.project.programMissing) window.alert(t('project.programMissing', { program: pr.program }))
     // Desktop and examples: the program file read with it; browser files: the copy inside the project
     const text = copy ? f.text : f.text || (pr.programText ?? '')
-    addDoc({ kind: 'project', program: { name: copy ? f.name : pr.program.slice(pr.program.lastIndexOf('/') + 1), path: copy ? '' : f.path || pr.program, text }, project: pr, projectPath: copy ? '' : f.project.path, copy })
+    addDoc({ kind: 'project', classroom, program: { name: copy ? f.name : pr.program.slice(pr.program.lastIndexOf('/') + 1), path: copy ? '' : f.path || pr.program, text }, project: pr, projectPath: copy ? '' : f.project.path, copy })
   }
   function restoreDraft(d: SavedDraft) {
     const r = loadProject(d.project)
@@ -203,10 +203,10 @@ export function App() {
     write(LAST_KEY, JSON.stringify({ ...readLast(), [kind]: { machineId: choice.machineId, controlId: choice.controlId } }))
     addDoc({ kind: 'new', machineId: choice.machineId, controlId: choice.controlId, programKind, number })
   }
-  function openExample(id: string) {
+  function openExample(id: string, classroom=false) {
     const ex = EXAMPLES.find((e) => e.id === id)
     if (!ex) return
-    openFile({ name: ex.project.program, path: `example:${ex.project.program}`, text: ex.programText, project: { path: `example:${ex.id}`, text: ex.projectText, programMissing: false } })
+    openFile({ name: ex.project.program, path: `example:${ex.project.program}`, text: ex.programText, project: { path: `example:${ex.id}`, text: ex.projectText, programMissing: false } }, undefined, classroom)
   }
   async function pickFile() {
     const r = await platform.openFile()
@@ -378,6 +378,7 @@ export function App() {
             onOpenRecent={openRecent}
             onRemoveRecent={(item) => void recent.remove(item)}
             onOpenExample={openExample}
+            onClassroom={id=>{changeLayout('model');openExample(id,true)}}
             onOpenExercise={(id) => addDoc({ kind: 'exercise', id })}
           />
         ) : null

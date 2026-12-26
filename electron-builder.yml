@@ -10,7 +10,7 @@ files:
   - out/**
   - package.json
 extraResources:
-  - from: docs/V0.4-简体中文.md
+  - from: docs/V0.5-简体中文.md
     to: 使用说明.md
   - from: LICENSE
     to: LICENSE-NC-Studio.txt

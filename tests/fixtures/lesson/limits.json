@@ -1,0 +1,86 @@
+[
+  {
+    "target": 30,
+    "tolerance": 0.1,
+    "measured": 30.08,
+    "uncertainty": 0.02,
+    "verdict": "合格"
+  },
+  {
+    "target": 30,
+    "tolerance": 0.1,
+    "measured": 29.92,
+    "uncertainty": 0.02,
+    "verdict": "合格"
+  },
+  {
+    "target": 30,
+    "tolerance": 0.1,
+    "measured": 30.12,
+    "uncertainty": 0.02,
+    "verdict": "待复核"
+  },
+  {
+    "target": 30,
+    "tolerance": 0.1,
+    "measured": 30.09,
+    "uncertainty": 0.02,
+    "verdict": "待复核"
+  },
+  {
+    "target": 30,
+    "tolerance": 0.1,
+    "measured": 30.07,
+    "uncertainty": 0.02,
+    "verdict": "合格"
+  },
+  {
+    "target": 30,
+    "tolerance": 0.1,
+    "measured": 30.13,
+    "uncertainty": 0.02,
+    "verdict": "超差"
+  },
+  {
+    "target": 30,
+    "tolerance": 0.1,
+    "measured": 30.15,
+    "uncertainty": 0.02,
+    "verdict": "超差"
+  },
+  {
+    "target": 30,
+    "tolerance": 0.1,
+    "measured": 30,
+    "uncertainty": 0.02,
+    "verdict": "合格"
+  },
+  {
+    "target": 5,
+    "tolerance": 0.05,
+    "measured": 4.98,
+    "uncertainty": 0.03,
+    "verdict": "合格"
+  },
+  {
+    "target": 5,
+    "tolerance": 0.05,
+    "measured": 5,
+    "uncertainty": 0.04,
+    "verdict": "合格"
+  },
+  {
+    "target": 5,
+    "tolerance": 0.05,
+    "measured": 5.07,
+    "uncertainty": 0.03,
+    "verdict": "待复核"
+  },
+  {
+    "target": 5,
+    "tolerance": 0.05,
+    "measured": 5.1,
+    "uncertainty": 0.02,
+    "verdict": "超差"
+  }
+]

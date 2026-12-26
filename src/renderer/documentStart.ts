@@ -11,7 +11,7 @@ export interface CopySource {
 
 /** What a new tab opens: everything the document needs is decided before it is created. */
 export type DocInit =
-  | { kind: 'project'; program: Program; project: Project; projectPath: string; copy?: CopySource }
+  | { kind: 'project'; classroom?: boolean; program: Program; project: Project; projectPath: string; copy?: CopySource }
   | { kind: 'program'; program: Program; machineId: string; controlId: string; library: ToolLibrary | null; copy?: CopySource }
   | { kind: 'new'; machineId: string; controlId: string; programKind: ProgramKind; number: number }
   | { kind: 'exercise'; id: string }

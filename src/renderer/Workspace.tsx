@@ -32,6 +32,9 @@ import {
   radialTools as radialToolsOf,
   tableLayout,
 } from '@core/index'
+import { Classroom } from './lessons/Classroom'
+import { useClassroom } from './lessons/useClassroom'
+import type { Snapshot } from './lessons/process'
 import type { MenuCommand } from '../preload/api'
 import { EXERCISES, isExample, type BundledConfigs, type Program } from './bundled'
 import { MillTraining, MillExtras } from './training/MillTraining'
@@ -207,9 +210,13 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const playback = usePlayback({ speed, singleBlock: panel.singleBlock, optionalStop: panel.optionalStop, breakpoints })
   const { timeline: tl, time, playing, atReset, index, fraction, runState, ended, seek, seekMove, jumpToLine } = playback
   const rig = useInterlock(machineId, playback.pause, index)
-  function allowRun() {
+  const classroom=useClassroom(init.kind==='project'&&!!init.classroom,index)
+  const snapshot:Snapshot={text:program.text,setup,machine:machineId,control:controlId,skip:panel.blockSkip}
+  function allowRun(full=true) {
     if (stale || busy || mode !== 'mem') return false
-    if (rig.auto()) return true
+    const ok=rig.auto()
+    classroom.run(ok,rig.blocked,full&&(atReset||ended),snapshot)
+    if(ok)return true
     reveal('lab')
     return false
   }
@@ -361,12 +368,14 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   function runMem() {
     const p = currentProgram()
     if (p !== program) setProgram(p)
+    if(classroom.active&&mode==='edit')classroom.record('程序重算',p.text.split(/\r?\n/).filter(s=>/^\s*(N10|G0?1\s*Z)/i.test(s)).join(' · ').slice(0,500),{ran:''})
     setMode('mem')
     simulateWith(p, machine, control)
   }
   function changeMachine(id: string) {
     const m = cfg.machines.find((x) => x.id === id)
     const c = cfg.controls.find((x) => x.id === m?.defaultControl) ?? control
+    if(classroom.active){window.alert('请先完成或退出本次课堂。');return}
     setMachineId(id)
     if (teachingMachine(id)) reveal('lab')
     if (c) setControlId(c.id)
@@ -384,6 +393,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   }
   function applyStock(stock: Stock) {
     // The stock is only drawn for now (no material removal), so the simulation stays as is
+    classroom.setupChanged({...snapshot,setup:{...setup,stock}})
     setSetup({ ...setup, stock })
     setEditingStock(false)
   }
@@ -391,6 +401,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
     // As on the machine, the stock stays clamped where it is: a changed zero moves the cut, not the part
     const stock = setup.stock && keepStock ? keepStockOnTable(setup.stock, setup.workOffsets, workOffsets) : setup.stock
     const s = { ...setup, workOffsets, stock }
+    classroom.setupChanged({...snapshot,setup:s})
     setSetup(s)
     setEditingOffsets(false)
     simulateWith(currentProgram(), machine, control, s)
@@ -398,12 +409,14 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   function applyTools(lib: ToolLibrary) {
     // New offset numbers are measured from the tools; the ones already in the table stay as they are
     const s = { ...setup, tools: lib, toolOffsets: offsetsFor(lib, machine, setup.toolOffsets) }
+    classroom.setupChanged({...snapshot,setup:s})
     setSetup(s)
     setEditingTools(false)
     simulateWith(currentProgram(), machine, control, s)
   }
   function applyToolOffsets(toolOffsets: ToolOffsets) {
     const s = { ...setup, toolOffsets }
+    classroom.setupChanged({...snapshot,setup:s})
     setSetup(s)
     setEditingToolOffsets(false)
     simulateWith(currentProgram(), machine, control, s)
@@ -588,7 +601,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const onPanelKey = useEffectEvent((e: KeyboardEvent) => {
     if (!active || e.ctrlKey || e.metaKey || e.altKey) return
     const el = e.target instanceof HTMLElement ? e.target : null
-    if (el?.closest('input, textarea, select, [contenteditable="true"], .modal-backdrop')) return
+    if (classroom.open || el?.closest('input, textarea, select, [contenteditable="true"], .modal-backdrop,dialog')) return
     if (e.key === ' ') {
       // A focused button already answers Space by itself
       if (el?.closest('button') || mode === 'edit' || !result?.moves.length) return
@@ -680,7 +693,10 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
   const training: TrainingProps | null = machine && (rig.teaching || side === 'lab') ? {
     stoppedBy, machine, setup, moves, index, fraction, playing, lines, stockZero, ...rig.props, pause: playback.pause,
     seekMove: k => { rig.clearManual(); seekMove(k) },
-    apply: next => { setSetup(next); simulateWith(currentProgram(), machine, control, next) }
+    apply: (next,aligned) => {
+      classroom.setupChanged({...snapshot,setup:next},!!aligned && !rig.blocked)
+      setSetup(next); simulateWith(currentProgram(), machine, control, next)
+    }
   } : null
   const labContent = training ? (lathe ? <LatheTraining {...training}/> : <MillTraining {...training}/>) : null
   const stage = (
@@ -780,7 +796,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
       speed={speed}
       disabled={!result?.moves.length}
       runDisabled={mode === 'edit' || busy || stale}
-      onSeek={at => { rig.clearManual(); seek(at) }}
+      onSeek={at => {classroom.record('定位','拖动时间轴',{ran:''});rig.clearManual(); seek(at) }}
       onTogglePlay={togglePlay}
       onStep={step}
       onSpeed={setSpeed}
@@ -814,6 +830,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
                 <button key={id} aria-pressed={!hidden[id]} onClick={() => setHidden(h => ({ ...h, [id]: !h[id] }))}>{label}</button>)}
               <button onClick={() => { resetWidth(); setHidden({ code: false, view: false, side: false, time: false }) }}>复位布局</button>
               <span className="wb-spacer" />
+              {rig.teaching&&<button className="lc-launch" onClick={()=>{playback.pause();classroom.setOpen(true)}}>{classroom.active?classroom.active.mode+' · 交卷':'实训课堂'}</button>}
               {rig.teaching && <>
                 <button className="rig-text" onClick={() => reveal('lab')} title={rig.blocked || rig.state.message}>{rig.blocked || (playing ? '实训中' : '联锁就绪')}</button>
                 <StopKey rig={rig}/>
@@ -821,6 +838,22 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
               {stale ? <strong>旧结果已过期</strong> : <span>{index + 1} / {moves.length} 段</span>}
               <button className={messageCount ? 'wb-alert' : ''} onClick={() => reveal('diagnostics')}>诊断 {messageCount}</button>
             </nav>
+            {classroom.open&&machine&&rig.teaching&&<Classroom c={classroom} part={lathe?'L01':'M01'} machine={machine} cfg={cfg}
+              snapshot={snapshot} moves={moves} ended={ended&&!!result?.finished&&!stoppedBy} ready={mode==='mem'&&!stale&&!busy&&!!result}
+              rig={rig.state.history} practice={()=>{classroom.setOpen(false);reveal('lab')}}
+              jump={line=>{classroom.setOpen(false);setHidden(h=>({...h,code:false}));traceLine(line)}}
+              apply={s=>{
+                const next={...program,text:s.text}
+                classroom.record('对照练习','修改副本的目标程序段与偏置',{ran:'',aligned:false})
+                classroom.setupChanged(s)
+                setProgram(next);setSetup(s.setup);simulateWith(next,machine,control,s.setup)
+                classroom.setOpen(false);reveal('lab')
+              }}/>}
+            {classroom.active&&<div className="lc-strip">
+              <b>{classroom.active.lesson.title}</b>
+              {lathe && !!setup.toolOffsets['2']?.lessonDiameterShift && <span>教学偏置 Ø {setup.toolOffsets['2'].lessonDiameterShift} mm</span>}
+              {classroom.active.mode==='独立考核'?'考核进行中，提交后查看复盘':!classroom.active.aligned?'请上电、回参考点并在实训栏完成对刀。':ended?'请打开课堂，测量并交卷。':'请从起点自动运行至终点。'}
+              <button onClick={()=>{playback.pause();classroom.setOpen(true)}}>查看任务</button></div>}
             <div className="wb-body">
               <aside className="wb-code" hidden={hidden.code}>{programPanel(true)}</aside>
               {!hidden.code && <div className="splitter" role="separator" aria-orientation="vertical" aria-label={t('layout.resize')} title={t('layout.resize')} onPointerDown={(e) => startResize(e, 1)} />}
@@ -861,7 +894,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
                     setTrace(prev => ({ ...prev, line: moves[k]?.line ?? -1, focus: k }))
                     rig.clearManual()
                     if (isolate) {
-                      if (allowRun()) playback.runMove(k)
+                      if (allowRun(false)) playback.runMove(k)
                     } else seekMove(k)
                   }} clear={() => setTrace(null)} /></div>}
                 {side === 'diagnostics' && <div className="wb-scroll tree-messages">{stale || busy ? <p>旧结果已过期，等待重新计算</p> : messages(true)}</div>}

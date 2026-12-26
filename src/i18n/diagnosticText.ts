@@ -34,6 +34,7 @@ const offsetLabels: Record<keyof ToolOffset, string> = {
   radiusWear: '半径磨损',
   x: 'X 几何补偿',
   xWear: 'X 磨损',
+  lessonDiameterShift: '教学等效直径偏置',
   z: 'Z 几何补偿',
   zWear: 'Z 磨损',
   nose: '刀尖圆弧半径 R',

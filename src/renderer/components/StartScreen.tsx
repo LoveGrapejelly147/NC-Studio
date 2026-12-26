@@ -1,3 +1,4 @@
+import { Diagram } from '../lessons/Diagram'
 import type { RecentItem } from '../../preload/api'
 import { useI18n } from '../i18n'
 import { usePlatform } from '../platform'
@@ -19,6 +20,7 @@ interface Props {
   onOpenRecent: (item: RecentItem) => void
   onRemoveRecent: (item: RecentItem) => void
   onOpenExample: (id: string) => void
+  onClassroom: (id: string) => void
   onOpenExercise: (id: string) => void
 }
 
@@ -83,6 +85,17 @@ export function StartScreen(props: Props) {
       </nav>
 
       <section className="backstage-main">
+        {lang==='zh-CN' && <section className="course-start" aria-label="实训课堂">
+          {(['L01','M01'] as const).map(part=>{
+            const ex=examples.find(x=>x.id.startsWith(part+'_'))
+            const lathe=part==='L01'
+            return ex && <button key={part} className="course-entry" onClick={()=>props.onClassroom(ex.id)}>
+              <span><small>{part} / {lathe?'二轴车削':'三轴铣削'}</small>
+              <b>{lathe?'阶梯轴':'板件通槽'}</b><strong>进入课堂 →</strong></span>
+              <Diagram part={part} target={lathe?30:5}/>
+            </button>
+          })}
+        </section>}
         <div className="backstage-tabs" role="tablist">
           {tabs.map((tab) => (
             <button key={tab.id} role="tab" aria-selected={section === tab.id} className={section === tab.id ? 'on' : ''} onClick={() => onSection(tab.id)}>

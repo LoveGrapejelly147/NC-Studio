@@ -363,9 +363,10 @@ export function simulate(input: SimulationInput): SimulationResult {
     machineExtra.Z = 0
     if (latheControl) {
       const e = offsetOf(st.offset)
-      tipShift.r = (e.xWear ?? 0) / xDia
+      const lesson = machine.id === 'nc-training-lathe' ? e.lessonDiameterShift ?? 0 : 0
+      tipShift.r = ((e.xWear ?? 0) + lesson) / xDia
       tipShift.z = e.zWear ?? 0
-      machineExtra.X = (e.x ?? 0) + (e.xWear ?? 0)
+      machineExtra.X = (e.x ?? 0) + (e.xWear ?? 0) + lesson
       machineExtra.Z = (e.z ?? 0) + (e.zWear ?? 0)
       return
     }
@@ -483,6 +484,10 @@ export function simulate(input: SimulationInput): SimulationResult {
     if (kind === 'feed' && !latheControl && hasLengthComp && st.tool > 0 && st.lengthComp === null)
       diag('warning', 'length-comp-off', { tool: st.tool, length: Math.round((gaugeOf(st.tool) ?? 0) * 1000) / 1000 }, `lc${st.tool}`)
     const m: Move = { kind, line, points: applyTipShift(points), toolRadius: toolRadius(), durationS, ...snapshot(), ...extra, ...(threadMove && kind === 'feed' ? { thread: true } : {}) }
+    // An L01 exercise shifts programmed destinations. The machine already sits at its reference point.
+    if (machine.id === 'nc-training-lathe' && !moves.length && kind === 'rapid' && points.length > 1 && points[0] && offsetOf(st.offset).lessonDiameterShift) {
+      m.points[0] = points[0]
+    }
     if (calls.length) m.callPath = calls.map((call) => blocks[call.ret - 1]?.line ?? -1)
     const iteration = executionCounts.get(pc)
     if (iteration && iteration > 1) m.iteration = iteration

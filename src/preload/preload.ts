@@ -9,6 +9,7 @@ function subscribe(channel: string, listener: (...args: never[]) => void): () =>
 }
 
 const api: CncApi = {
+  exportLesson: (kind, payload) => ipcRenderer.invoke(CHANNELS.exportLesson,kind,payload),
   recovery: {
     list: () => ipcRenderer.invoke(CHANNELS.listDrafts),
     save: (draft) => ipcRenderer.invoke(CHANNELS.saveDraft, draft),

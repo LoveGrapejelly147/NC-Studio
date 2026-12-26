@@ -162,7 +162,7 @@ function MillPane(p:TrainingProps & { job:MillJob }) {
           const length=asValue(form,'H'), radius=asValue(form,'D')
           if(!Number.isFinite(length)||!Number.isFinite(radius)||length<0||radius<0)throw Error('H、D 必须是非负数。')
           const next={...entry,length,radius}
-          p.apply({...setup,toolOffsets:{...setup.toolOffsets,[register]:next}})
+          p.apply({...setup,toolOffsets:{...setup.toolOffsets,[register]:next}},true)
           record('刀补 H'+String(register)+' 长度 '+fmt(length)+'，D'+String(register)+' 半径 '+fmt(radius))
         })
       }}>

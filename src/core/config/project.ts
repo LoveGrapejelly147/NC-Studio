@@ -40,6 +40,7 @@ export const ToolOffsetSchema = z.object({
   radiusWear: z.number().optional(),
   x: z.number().optional(),
   xWear: z.number().optional(),
+  lessonDiameterShift: z.number().min(-5).max(5).optional(),
   z: z.number().optional(),
   zWear: z.number().optional(),
   nose: z.number().optional(),

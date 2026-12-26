@@ -69,6 +69,7 @@ export type MenuCommand =
   | 'view:fit'
 
 export interface CncApi {
+  exportLesson: (kind: 'lesson'|'answer'|'report', payload: string) => Promise<boolean>
   recovery: RecoveryApi
   /** Shows the system dialog and returns the chosen program, or null if cancelled. */
   openFile: () => Promise<OpenedFile | null>
@@ -105,6 +106,7 @@ export interface CncApi {
 }
 
 export const CHANNELS = {
+  exportLesson: 'lesson:export',
   listDrafts: 'drafts:list',
   saveDraft: 'drafts:save',
   discardDraft: 'drafts:discard',

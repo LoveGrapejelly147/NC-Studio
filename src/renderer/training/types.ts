@@ -11,7 +11,7 @@ export interface TrainingProps {
   playing: boolean
   lines: readonly string[]
   stockZero: Vec3
-  apply: (setup: Setup) => void
+  apply: (setup: Setup, aligned?: boolean) => void
   seekMove: (index: number) => void
   pause: () => void
   setBlock: (reason: string) => void
