@@ -433,6 +433,8 @@ kbd { font: 12px var(--f-mono); padding: 1px 6px; border: 1px solid var(--line);
 .file-item .file-icon { width: 24px; height: 24px; }
 .file-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .file-text .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:lang(zh) .file-text .muted { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+:root:lang(zh) .file-item .when { max-width: 24%; overflow-wrap: anywhere; }
 .file-name { font-weight: 600; }
 .file-item .when { flex: none; font-size: 12px; }
 .file-list .remove { visibility: hidden; }
