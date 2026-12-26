@@ -12,7 +12,7 @@ export function AlarmLine({ alarm, onGo }: { alarm: Diagnostic | undefined; onGo
   if (!alarm) return null
   return (
     <button className="alarm-line" title={t('alarm.goHint')} onClick={() => onGo(alarm)}>
-      <b>{lang==='zh-CN'?(alarm.alarm?'配置报警':'教学提示'):'ALM'}</b>
+      <b>{lang==='zh-CN'?(alarm.alarm?'ALM 配置报警':'ALM 教学提示'):'ALM'}</b>
       <span className="code">{alarm.alarm?.code ?? t('severity.alarm')}</span>
       <span className="text">{alarmText(alarm, lang) ?? diagnosticText(alarm, lang)}</span>
       <span className="where">{t('alarm.line', { line: alarm.line + 1 })}</span>
