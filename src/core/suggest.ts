@@ -74,7 +74,7 @@ export function suggestSetup(text: string, machines: readonly Machine[], control
   const hasC = (m: Machine) => m.axes.some((a) => a.name === 'C')
   // Teaching interlocks belong to explicitly selected training projects. Keep ordinary
   // NC imports on the matching general-purpose machine when one is available.
-  const preferred = machines.filter(m => m.id !== 'nc-training-lathe')
+  const preferred = machines.filter(m => m.id !== 'nc-training-lathe' && m.id !== 'nc-m01')
   const machine = preferred.find((m) => fits(m) && (kind !== 'lathe' || hasC(m) === usesC)) ?? preferred.find(fits) ?? machines.find(fits) ?? machines.find((m) => machineKind(m) === kind)
   if (!machine) return null
   const control = controls.find((c) => c.id === machine.defaultControl) ?? controls.find((c) => c.machineType === kind)

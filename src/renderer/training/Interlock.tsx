@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Vec3 } from '@core/index'
 import './rig.css'
 
-export const teachingMachine = (id:string) => id === 'nc-training-lathe'
+export const teachingMachine = (id:string) => id === 'nc-training-lathe' || id === 'nc-m01'
 
 function initial(id: string) {
   return { id, power: !teachingMachine(id), homed: !teachingMachine(id), doorOpen: false, clamped: true, estop: false,

@@ -1,7 +1,8 @@
-import type { Machine, Move, Vec3 } from '@core/index'
+import type { Machine, Move, Vec3, Diagnostic } from '@core/index'
 import type { Setup } from '../project'
 
 export interface TrainingProps {
+  stoppedBy?: Diagnostic
   machine: Machine
   setup: Setup
   moves: readonly Move[]

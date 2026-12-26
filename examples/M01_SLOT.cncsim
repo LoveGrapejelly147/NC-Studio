@@ -1,0 +1,15 @@
+{
+  "format":"cnc-simulator-project",
+  "version":1,
+  "description":{
+    "zh-CN":"M01 通槽 · 80 × 60 × 20 mm 板料 · 顶面中心 G54，沿 Y 铣宽 24、深 5 mm 的通槽",
+    "en":"M01 through slot · 80 × 60 × 20 mm plate · G54 top center, Y slot 24 mm wide and 5 mm deep",
+    "pt-BR":"M01 canal · placa 80 × 60 × 20 mm · G54 centro superior, canal em Y de 24 mm de largura e 5 mm de profundidade",
+    "es":"M01 ranura · placa de 80 × 60 × 20 mm · G54 centro superior, ranura en Y de 24 mm de ancho y 5 mm de profundidad"
+  },
+  "program":"M01_SLOT.nc",
+  "machine":"nc-m01",
+  "control":"fanuc-0i-mf-romi-d",
+  "stock":{"shape":"block","x":80,"y":60,"z":20,"color":"#cad5de","workOffset":"G54","offset":{"X":-40,"Y":-30,"Z":0}},
+  "workOffsets":{"G54":{"X":0,"Y":0,"Z":-320}}
+}

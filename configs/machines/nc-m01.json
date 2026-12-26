@@ -1,0 +1,25 @@
+{
+  "id": "nc-m01",
+  "name": "NC-M01 · 三轴教学加工中心",
+  "manufacturer": "NC Studio",
+  "type": "machining-center",
+  "kinematics": "mill-xyz",
+  "axes": [
+    {"name": "X", "type": "linear", "min": -300, "max": 300, "rapid": 24000},
+    {"name": "Y", "type": "linear", "min": -220, "max": 220, "rapid": 24000},
+    {"name": "Z", "type": "linear", "min": -500, "max": 0, "rapid": 20000}
+  ],
+  "spindles": [{"id": "S1", "name": {"en":"Spindle","zh-CN":"主轴","es":"Husillo","pt-BR":"Eixo-árvore"}, "type":"spindle", "maxRpm":10000}],
+  "turret":{"type":"changer","positions":12},
+  "toolChangePosition":{"X":0,"Y":0,"Z":320},
+  "defaultControl":"fanuc-0i-mf-romi-d",
+  "defaultTools":"machining-center",
+  "defaultStock":{"shape":"block","x":80,"y":60,"z":20},
+  "table":{"length":760,"width":480,"height":75,"slots":5,"slotWidth":16,"slotPitch":80,"top":-435,"center":{"X":0,"Y":0}},
+  "notes":{
+    "zh-CN":"教学配置。工作台中心 X0 Y0，台面机床 Z−435，钳座高 95，板厚 20 时顶面 Z−320。模拟轴行程 600 × 440 × 500 mm，刀库 12 位，BT40 刀柄。未按实机标定。",
+    "en":"Training model with 600 × 440 × 500 mm travel and 12 BT40 stations. Table Z−435, vise height 95, stock thickness 20 and top Z−320. No physical calibration.",
+    "pt-BR":"Modelo didático, curso 600 × 440 × 500 mm, 12 posições BT40. Mesa Z−435, morsa 95, peça 20 e topo Z−320. Sem calibração física.",
+    "es":"Modelo didáctico, recorrido de 600 × 440 × 500 mm y 12 posiciones BT40. Mesa Z−435, mordaza 95, pieza 20 y cara Z−320. Sin calibración física."
+  }
+}

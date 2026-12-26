@@ -3,6 +3,7 @@
 // the control's alarm catalog: a mapped check becomes the machine's alarm and stops the program at
 // that block, as on the machine. Ported from docs/legacy/Simulador_Fanuc.html.
 import { NO_LENGTH, SAME_POSITION } from '../tolerance'
+import { drillSteps, type MillExchange } from '../training/millCycles'
 import type { ToolOffset, ToolOffsets, WorkOffsets } from '../config/project'
 import { defaultToolOffsets, gaugeLength, holderOf } from '../tooling'
 import { isLathe, isLatheControl } from '../config/kinds'
@@ -489,6 +490,11 @@ export function simulate(input: SimulationInput): SimulationResult {
       const insert = tools?.tools.find((t) => t.number === st.tool)
       if (insert?.type === 'grooving') m.grooveWidth = insert.diameter * (insert.hand === 'left' ? -1 : 1)
     }
+    if (!latheControl) {
+      m.millOffset = { h: st.lengthComp, d: st.cutterComp === 40 && !st.compStartPending ? null : st.dNumber }
+      const actual = radiusByTool.get(st.tool)
+      if (actual !== undefined && actual > 0 && actual !== m.toolRadius) m.cuttingRadius = actual
+    }
     moves.push(m)
     if (moves.length > maxMoves) fatal('too-many-moves', { max: maxMoves })
     return m
@@ -629,6 +635,23 @@ export function simulate(input: SimulationInput): SimulationResult {
 
   // ---------- tools ----------
   function selectTool(t: number, comment: string): void {
+    const exchange = machine.id === 'nc-m01' && !latheControl && st.tool !== t
+    const from = st.tool
+    const stage = (phase: MillExchange['phase']) => {
+      pushMove('dwell', [worldNow(), worldNow()], { millExchange: { from, to: t, phase } }, phase === 'transfer' ? 1.2 : 0.6)
+    }
+    if (exchange) {
+      // A standalone syntax check can omit tooling entirely. An explicit
+      // library (including null in an empty document) must contain the requested tool.
+      if (t < 1 || t > (machine.turret?.positions ?? 0) || (input.tools !== undefined && !tools?.tools.some(tool => tool.number === t)))
+        fatal('tool-radius-unknown', { tool: t })
+      stage('release')
+      st.tool = 0
+      st.offset = 0
+      st.lengthComp = null
+      updateOffsets()
+      stage('transfer')
+    }
     if (latheControl) {
       st.tool = t >= 100 ? Math.floor(t / 100) : t
       st.offset = t >= 100 ? t % 100 : t
@@ -654,6 +677,7 @@ export function simulate(input: SimulationInput): SimulationResult {
       toolsUsed.push({ number: st.tool, line, name: comment, radius: r })
     }
     updateOffsets()
+    if (exchange) stage('lock')
   }
 
   // ---------- block loop helpers ----------
@@ -1537,6 +1561,28 @@ export function simulate(input: SimulationInput): SimulationResult {
     }
     const position: Partial<Position> = {}
     for (const ax of AXES) if (ax !== depthAxis) position[ax] = t.pos[ax]
+    const code = cy.code
+    if (!latheControl && !radial && (code === 'G81' || code === 'G83' || code === 'G84')) {
+      // The control table has already selected this cycle. In G91 Z is from R,
+      // not from the current return plane. Missing modal values are not guessed.
+      if (cy.r === undefined || cy.depth === undefined) fatal('cycle-depth-invalid', { code })
+      if (!st.absolute && W['Z'] !== undefined) cy.depth = cy.r + W['Z']
+      if (!(cy.r > cy.depth)) fatal('cycle-depth-invalid', { code })
+      if (!(st.feed > 0)) fatal('feed-undefined')
+      if (pos.Z < cy.r) linear('rapid', atPos({ Z: cy.r }))
+      linear('rapid', atPos(position))
+      drillSteps(code, cy.initial, cy.r, cy.depth, cy.q ?? 0, st.returnToR, shift.Z, maxMoves - moves.length,
+        (kind, z, reversing) => {
+          const forward = st.spindleCcw
+          if (reversing) st.spindleCcw = !forward
+          try {
+            return linear(kind, atPos({ Z: z }))
+          } finally {
+            st.spindleCcw = forward
+          }
+        }, () => fatal('too-many-moves', { max: maxMoves }))
+      return
+    }
     linear('rapid', atPos(position))
     if (cy.r !== undefined) linear('rapid', atPos({ [depthAxis]: cy.r }))
     linear('feed', atPos({ [depthAxis]: depth }))

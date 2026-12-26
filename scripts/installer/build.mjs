@@ -19,7 +19,7 @@ const here = import.meta.dirname
 const project = resolve(here, '../..')
 const work = join(here, 'work')
 const input = resolve(values.input ?? join(project, 'dist/win-unpacked'))
-const output = resolve(values.output ?? join(project, 'dist/NC-Studio-0.3.0-win-x64-setup.exe'))
+const output = resolve(values.output ?? join(project, 'dist/NC-Studio-0.4.0-win-x64-setup.exe'))
 const license = join(project, 'LICENSE')
 const manifestName = 'NC-Studio-Contents.sha256'
 const uninstaller = 'Uninstall.exe'
@@ -79,7 +79,7 @@ for (const name of [manifestName, uninstaller, 'NC-Studio-GPL.txt', 'NC-Studio-A
 }
 const about = join(work, 'NC-Studio-About.txt')
 writeFileSync(about, '\uFEFF' + [
-  '数控实训室 NC Studio 0.3.0 · Windows x64',
+  '数控实训室 NC Studio 0.4.0 · Windows x64',
   '启动程序 / Start: ' + executable,
   '卸载程序 / Uninstall: ' + uninstaller,
   '请将自己的程序和工程保存在安装目录以外。卸载时保留用户新增和修改的文件。',

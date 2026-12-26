@@ -1,5 +1,6 @@
 // Shapes produced by the simulator.
 import type { DiagnosticCode } from './interp/diagnostics'
+import type { MillCycle, MillExchange } from './training/millCycles'
 
 /** Point in part space: x,y on the face/table plane, z along the spindle (lathe) or tool axis (mill). */
 export type Vec3 = readonly [number, number, number]
@@ -83,6 +84,11 @@ export interface Move {
   callPath?: readonly number[]
   /** Number of times the interpreter reached this source block in this execution. */
   iteration?: number
+  millCycle?: MillCycle
+  millExchange?: MillExchange
+  millOffset?: { h: number | null; d: number | null }
+  /** Physical cutting radius can differ from the controller's compensation D value. */
+  cuttingRadius?: number
   kind: MoveKind
   line: number
   /** Sampled points of the programmed path, in world coordinates. */

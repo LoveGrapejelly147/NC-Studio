@@ -73,11 +73,48 @@ function samples(points: readonly Vec3[], step: number): Vec3[] {
 /** Lowers the heightfield under the tool along a feed move (flat end, or ball end when `ball`). */
 export function cutHeightfield(h: Heightfield, m: Move, ball: boolean): boolean {
   if (m.kind !== 'feed') return false
-  const r = Math.max(m.toolRadius, h.cell / 2)
+  const r = Math.max(m.cuttingRadius ?? m.toolRadius, h.cell / 2)
   const path = m.toolCenter ?? m.points
   const step = Math.max(h.cell * 0.8, r * 0.15)
   const reach = Math.ceil(r / h.cell)
   let changed = false
+  function lower(i: number, j: number, cut: number) {
+    const k = j * h.nx + i
+    if (!(cut < (h.heights[k] ?? h.top))) return
+    h.heights[k] = cut
+    changed = true
+    const d = h.dirty
+    if (!d) h.dirty = [i, j, i, j]
+    else {
+      if (i < d[0]) d[0] = i
+      if (j < d[1]) d[1] = j
+      if (i > d[2]) d[2] = i
+      if (j > d[3]) d[3] = j
+    }
+  }
+  // Exact planar sweep for a flat end mill moving along X or Y. Discrete
+  // point stamps left artificial scallops at tangent cells on straight walls.
+  const a = path[0]
+  const b = path[1]
+  if (!ball && path.length === 2 && a && b && a[2] === b[2] && (a[0] === b[0] || a[1] === b[1])) {
+    if (a[2] >= h.top) return false
+    const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0])
+    const y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1])
+    const i0 = Math.max(0, Math.floor((x0 - r - h.x0) / h.cell))
+    const i1 = Math.min(h.nx - 1, Math.ceil((x1 + r - h.x0) / h.cell))
+    const j0 = Math.max(0, Math.floor((y0 - r - h.y0) / h.cell))
+    const j1 = Math.min(h.ny - 1, Math.ceil((y1 + r - h.y0) / h.cell))
+    for (let j = j0; j <= j1; j++) {
+      const y = h.y0 + j * h.cell
+      const dy = Math.max(y0 - y, y - y1, 0)
+      for (let i = i0; i <= i1; i++) {
+        const x = h.x0 + i * h.cell
+        const dx = Math.max(x0 - x, x - x1, 0)
+        if (dx * dx + dy * dy <= r * r + 1e-9) lower(i, j, Math.max(h.bottom, a[2]))
+      }
+    }
+    return changed
+  }
   for (const [x, y, z] of samples(path, step)) {
     if (z >= h.top) continue
     const ci = Math.round((x - h.x0) / h.cell)
@@ -90,19 +127,7 @@ export function cutHeightfield(h: Heightfield, m: Move, ball: boolean): boolean 
         if (d2 > r * r) continue
         // Ball end: the tip is the lowest point, the surface rises toward the edge
         const cut = Math.max(h.bottom, ball ? z + r - Math.sqrt(r * r - d2) : z)
-        const k = j * h.nx + i
-        if (cut < (h.heights[k] ?? h.top)) {
-          h.heights[k] = cut
-          changed = true
-          const d = h.dirty
-          if (!d) h.dirty = [i, j, i, j]
-          else {
-            if (i < d[0]) d[0] = i
-            if (j < d[1]) d[1] = j
-            if (i > d[2]) d[2] = i
-            if (j > d[3]) d[3] = j
-          }
-        }
+        lower(i, j, cut)
       }
     }
   }

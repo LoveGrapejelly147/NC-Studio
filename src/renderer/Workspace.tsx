@@ -34,6 +34,7 @@ import {
 } from '@core/index'
 import type { MenuCommand } from '../preload/api'
 import { EXERCISES, isExample, type BundledConfigs, type Program } from './bundled'
+import { MillTraining, MillExtras } from './training/MillTraining'
 import { LatheTraining } from './training/LatheTraining'
 import { LatheExtras } from './training/LatheExtras'
 import { Interlock, StopKey, teachingMachine, useInterlock } from './training/Interlock'
@@ -481,7 +482,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
 
   // ---- tool in the spindle, holder and possible holder collisions ----
   const activeTool = rig.props.manualTool ?? move?.state.tool ?? (rig.teaching && lathe ? 1 : undefined)
-  const toolTip = rig.props.manualTip ?? (move ? pointAlong(move, fraction) : null)
+  const toolTip = !lathe && rig.teaching && !activeTool ? null : rig.props.manualTip ?? (move ? pointAlong(move, fraction) : null)
   const libraryTool = setup.tools?.tools.find(x => x.number === activeTool)
   // A T word without a library entry still gets a body, sized by the compensation radius
   const currentTool: Tool | undefined =
@@ -676,17 +677,17 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
         )}
       </section>
   )
-  const training: TrainingProps | null = machine && (lathe && (rig.teaching || side === 'lab')) ? {
-    machine, setup, moves, index, fraction, playing, lines, stockZero, ...rig.props, pause: playback.pause,
+  const training: TrainingProps | null = machine && (rig.teaching || side === 'lab') ? {
+    stoppedBy, machine, setup, moves, index, fraction, playing, lines, stockZero, ...rig.props, pause: playback.pause,
     seekMove: k => { rig.clearManual(); seekMove(k) },
     apply: next => { setSetup(next); simulateWith(currentProgram(), machine, control, next) }
   } : null
-  const labContent = training ? <LatheTraining {...training}/> : <p>请选择车床教学工程。</p>
+  const labContent = training ? (lathe ? <LatheTraining {...training}/> : <MillTraining {...training}/>) : null
   const stage = (
     <div className={`stage ${measuring ? 'measuring' : ''}`}>
       {machine && (
         <Viewport3D
-          extras={training && rig.teaching && display.holding ? <LatheExtras {...training}/> : null}
+          extras={training && rig.teaching && display.holding ? (lathe ? <LatheExtras {...training}/> : <MillExtras {...training}/>) : null}
           machine={machine}
           stock={setup.stock}
           workOffsets={setup.workOffsets}

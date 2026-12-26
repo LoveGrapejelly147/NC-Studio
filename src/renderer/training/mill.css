@@ -1,0 +1,29 @@
+.mill-training {font-size:12px;line-height:1.58;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mill-training header,.mill-training label,.mill-row {display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:5px 0}
+.mill-training header b {font-size:14px}
+.mill-training small {display:block;color:var(--muted);font-size:12px;line-height:1.6;margin:6px 0}
+.mill-readout {display:grid;grid-template-columns:46px 1fr;padding:8px 10px;background:#112b3d;color:#86cee1;border-radius:4px;gap:5px}
+.mill-readout code {font:14px/1.55 var(--f-mono);white-space:pre-wrap;color:white}
+.mill-training details {padding:5px 6px;border-top:1px solid var(--line)}
+.mill-training summary {font-size:13px;padding:5px 0;cursor:pointer;font-weight:600;color:var(--ink)}
+.mill-training summary:hover {color:#108aa3}
+.mill-training button,.mill-training input,.mill-training select {font:inherit;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);padding:4px 7px;min-width:0;max-width:100%}
+.mill-training button {background:var(--raised);cursor:pointer}
+.mill-training button:hover {border-color:#1688a6}
+.mill-training button:disabled,.mill-training input:disabled {opacity:.62;cursor:default}
+.mill-training .mill-alert {padding:6px;color:#952e1d;background:#ffece1;border:1px solid #df9c82;border-radius:4px}
+.mill-grid,.mill-wheel,.mill-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.mill-grid.two {grid-template-columns:1fr 1fr}
+.mill-grid label {display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.mill-grid input {width:100%;box-sizing:border-box}
+.mill-wheel div {display:flex;gap:2px}
+.mill-wheel button {flex:1;padding:4px}
+.mill-slots span,.mill-slot {padding:5px;background:var(--raised);border-radius:4px;border:1px solid var(--line);text-align:center}
+.mill-events {display:grid;gap:4px;margin:8px 0}
+.mill-events button {text-align:left}
+.mill-training .on {background:#16475a;color:#fff}
+.mill-hole {border-top:1px solid var(--line);padding-top:6px}
+.mill-row {justify-content:flex-start}
+.mill-measure svg {display:block;width:100%;height:158px;background:#142c3b;cursor:crosshair;border-radius:3px}
+.mill-measure svg:last-of-type {height:92px}
+.mill-slot {margin-top:6px;background:#143849;color:#cff7fa;font-size:13px}

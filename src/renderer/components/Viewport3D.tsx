@@ -372,6 +372,10 @@ export function Viewport3D({
       box.expandByPoint(new Vector3(-90, -98, -165))
       box.expandByPoint(new Vector3(250, 102, 155))
     }
+    if (machine.id === 'nc-m01' && showHolding) {
+      box.expandByPoint(new Vector3(-150, -80, -140))
+      box.expandByPoint(new Vector3(105, 125, 105))
+    }
     return box
   }, [result, lathe, size, stock, workOffsets, machine.id, showHolding])
   // The operation picked in the feature tree, drawn bright over the path
