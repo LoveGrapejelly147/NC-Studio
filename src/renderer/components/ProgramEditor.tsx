@@ -1,10 +1,12 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { HighlightStyle, StreamLanguage, syntaxHighlighting, type StringStream } from '@codemirror/language'
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, hoverTooltip, keymap, lineNumbers } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
+import { editorPhrasesZh } from '@i18n/editorPhrases'
+import { useI18n } from '../i18n'
 import { HELP_TOKEN } from '../help'
 import { upperOutsideComments } from '../editing'
 
@@ -56,6 +58,9 @@ const gcode = StreamLanguage.define({
   }
 })
 
+const chinesePhrases = EditorState.phrases.of(editorPhrasesZh)
+const defaultPhrases = EditorState.phrases.of({})
+
 // Same palette as the MEM screen (.cnc-screen in styles.css)
 const highlight = HighlightStyle.define([
   { tag: tags.keyword, color: '#6fd3ff' },
@@ -89,6 +94,9 @@ const theme = EditorView.theme(
 
 /** EDIT mode: the program as an editable text, styled like the control's edit screen. */
 export function ProgramEditor({ text, fontSize, onEdit, ref, help }: Props) {
+  const { lang } = useI18n()
+  const [language] = useState(() => new Compartment())
+  const phrases = lang === 'zh-CN' ? chinesePhrases : defaultPhrases
   const box = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const onEditRef = useRef(onEdit)
@@ -150,6 +158,7 @@ export function ProgramEditor({ text, fontSize, onEdit, ref, help }: Props) {
           highlightActiveLine(),
           drawSelection(),
           history(),
+          language.of(phrases),
           search({ top: true }),
           highlightSelectionMatches(),
           gcode,
@@ -203,6 +212,12 @@ export function ProgramEditor({ text, fontSize, onEdit, ref, help }: Props) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the initial text only; later text lives in the editor
   }, [])
+
+  // Reconfigure only CodeMirror's phrases. Its document, selection and history stay in this view.
+  useEffect(() => {
+    const v = view.current
+    if (v && language.get(v.state) !== phrases) v.dispatch({ effects: language.reconfigure(phrases) })
+  }, [language, phrases])
 
   return <div className="cnc-editor" ref={box} style={{ fontSize }} />
 }

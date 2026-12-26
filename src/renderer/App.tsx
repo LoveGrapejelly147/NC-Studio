@@ -51,7 +51,8 @@ export function App() {
   const [activeId, setActiveId] = useState(() => tabs[0]?.id ?? 0)
   const active = tabs.find((x) => x.id === activeId) ?? tabs[0]
   const handles = useRef(new Map<number, WorkspaceHandle>())
-  const [section, setSection] = useState<StartSection>('recent')
+  const [selectedSection, setSection] = useState<StartSection | null>(null)
+  const section = selectedSection ?? (recent.items.length ? 'recent' : 'examples')
   const [layout, setLayout] = useState<Layout>(readLayout)
   const [learn, setLearn] = useState(() => read(LEARN_KEY) === '1')
   const [tour, setTour] = useState(-1)

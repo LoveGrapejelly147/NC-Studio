@@ -1,3 +1,4 @@
+import { panelKeyText } from '@i18n/panelText'
 import { useI18n } from '../i18n'
 
 /** Pages of the machine screen, picked with the MDI function keys and the soft keys. */
@@ -22,7 +23,7 @@ export const groupOf = (page: Screen): FunctionKey =>
 
 /** Soft keys: 10 under the display plus the return and continue keys, labels drawn on the screen's last row. */
 export function SoftKeys({ group, screen, onScreen }: { group: FunctionKey; screen: Screen; onScreen: (screen: Screen) => void }) {
-  const { t } = useI18n()
+  const { lang, t } = useI18n()
   const keys = GROUPS[group].keys
   const slots = Array.from({ length: 10 }, (_, i) => keys[i])
   return (
@@ -30,7 +31,14 @@ export function SoftKeys({ group, screen, onScreen }: { group: FunctionKey; scre
       <button className="sk edge" disabled aria-hidden tabIndex={-1}>◁</button>
       {slots.map((k, i) =>
         k ? (
-          <button key={i} className={`sk ${k.page === screen ? 'on' : ''}`} aria-pressed={k.page === screen} onClick={() => onScreen(k.page)}>
+          <button
+            key={i}
+            className={`sk ${k.page === screen ? 'on' : ''}`}
+            title={lang === 'zh-CN' ? panelKeyText(k.label, lang) : undefined}
+            aria-label={panelKeyText(k.label, lang)}
+            aria-pressed={k.page === screen}
+            onClick={() => onScreen(k.page)}
+          >
             <span>{k.label}</span>
           </button>
         ) : (

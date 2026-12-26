@@ -28,6 +28,7 @@ const f1 = (v: number) => (Math.round(v * 10) / 10).toString()
 
 /** Half section of the turned part, as on a drawing: chuck side on the left, face on the right, diameters on each step. */
 function TurnedDrawing({ exercise, reference, zero }: { exercise: Exercise; reference: readonly Move[]; zero: Vec3 }) {
+  const { l } = useI18n()
   const shape = useMemo(() => {
     const p = createProfile(exercise.stock, zero)
     for (const m of reference) cutProfile(p, m)
@@ -52,7 +53,7 @@ function TurnedDrawing({ exercise, reference, zero }: { exercise: Exercise; refe
   })
   const labels = steps.filter((st) => (st.to - st.from) * shape.cell >= 2 && st.r < shape.radius - 0.01)
   return (
-    <svg className="ex-drawing" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="drawing">
+    <svg className="ex-drawing" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={l({ en: 'drawing', 'zh-CN': '车削工件轮廓图' })}>
       <rect x={x(shape.radii.length - 1)} y={y(shape.radius)} width={len * s} height={shape.radius * 2 * s} className="stock" />
       <polygon points={`${top} ${bottom}`} className="part" />
       <line x1={0} x2={W} y1={H / 2} y2={H / 2} className="axis" />
@@ -67,6 +68,7 @@ function TurnedDrawing({ exercise, reference, zero }: { exercise: Exercise; refe
 
 /** Top view of the milled part: deeper is darker, the raw stock is the light frame. */
 function MilledDrawing({ exercise, reference, zero }: { exercise: Exercise; reference: readonly Move[]; zero: Vec3 }) {
+  const { l } = useI18n()
   const canvas = useRef<HTMLCanvasElement>(null)
   const field = useMemo(() => {
     const h = createHeightfield(exercise.stock, zero)
@@ -94,7 +96,15 @@ function MilledDrawing({ exercise, reference, zero }: { exercise: Exercise; refe
       }
     g.putImageData(img, 0, 0)
   }, [field])
-  return <canvas ref={canvas} className="ex-drawing" style={{ aspectRatio: `${field.nx} / ${field.ny}` }} />
+  return (
+    <canvas
+      ref={canvas}
+      className="ex-drawing"
+      role="img"
+      aria-label={l({ en: 'Milled part, top view', 'zh-CN': '铣削工件俯视图', 'pt-BR': 'Peça fresada em vista superior', es: 'Vista superior de la pieza fresada' })}
+      style={{ aspectRatio: `${field.nx} / ${field.ny}` }}
+    />
+  )
 }
 
 /** The exercise over the 3D view: what to make, a drawing of the finished part, and the check. */

@@ -23,14 +23,14 @@ export interface TemplateTexts {
   finalDiameter: string
 }
 
-/** Comments are kept plain ASCII uppercase: old controls reject accents and lower case. */
+/** Preserve Chinese teaching notes and keep Latin comments uppercase without accents. */
 const comment = (s: string) =>
   `(${s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toUpperCase()
     .replace(/[()]/g, '')
-    .replace(/[^\x20-\x7e]/g, '-')})`
+    .replace(/[^\x20-\x7e\u3400-\u9fff，。：、]/g, '-')})`
 
 /** Codes shops expect when a control has several for the same function (Romi D: M07 mist, M08 flood). */
 const PREFERRED: Record<string, string> = { 'coolant-on': 'M08' }

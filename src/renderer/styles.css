@@ -613,3 +613,44 @@ kbd { font: 12px var(--f-mono); padding: 1px 6px; border: 1px solid var(--line);
 .file-name { font-family: var(--f-brand); font-size: 17px; letter-spacing: .02em; }
 .check-row { flex-direction: row !important; align-items: flex-start; gap: 8px !important; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink) !important; font-size: 13px !important; cursor: pointer; }
 .check-row input { margin-top: 3px; }
+
+/* CJK typography and Windows DPI scaling (125% / 150% / 175%) adjustments */
+:root:lang(zh) .panel-title,
+:root:lang(zh) .block h2,
+:root:lang(zh) .backstage-tabs button,
+:root:lang(zh) .layout-switch button,
+:root:lang(zh) .feature-tree summary,
+:root:lang(zh) .help-menu .dropdown button,
+:root:lang(zh) .file-name,
+:root:lang(zh) .brand-mark span { letter-spacing: .02em; text-transform: none; }
+:root:lang(zh) .brand-lockup .name { line-height: 1.15; letter-spacing: .04em; text-transform: none; }
+:root:lang(zh) .brand-lockup .tagline { letter-spacing: .08em; text-transform: none; }
+:root:lang(zh) .mp-pos .h,
+:root:lang(zh) .dro .h,
+:root:lang(zh) .pos-quadrant h3 { letter-spacing: .03em; text-transform: none; }
+.layout-switch button,
+.browser-file .btn,
+.status-bar label { white-space: nowrap; }
+
+@media (max-height: 780px) {
+  .workspace { gap: 6px; padding-top: 6px; }
+  .backstage { padding: 20px 24px; gap: 20px; }
+  .brand-lockup { gap: 14px; margin-bottom: 12px; }
+  .brand-lockup img { width: 64px; height: 64px; }
+  .brand-lockup .name { font-size: 38px; }
+  .brand-lockup .tagline { margin-top: 4px; font-size: 15px; }
+  .machine-panel { gap: 6px; padding: 8px; }
+  .mp-status { padding: 4px 10px 6px; gap: 4px 14px; }
+  .mp-pos .k { font-size: 20px; }
+  .mp-pos .v { font-size: 24px; }
+  .mp-meter b { font-size: 17px; }
+  .mp-meter .val { font-size: 18px; }
+  .sk { height: 26px; font-size: 11px; }
+  .operator-panel { gap: 8px 16px; padding: 6px 12px; }
+  .op-key { min-width: 48px; height: 34px; padding: 8px 6px 3px; font-size: 9.5px; }
+  .op-round { width: 50px; height: 50px; font-size: 8.5px; }
+  .knob button { width: 48px; height: 48px; }
+  .knob-value { font-size: 12px; }
+  .op-caption { font-size: 10px; }
+  .modal { max-height: calc(100vh - 20px); }
+}

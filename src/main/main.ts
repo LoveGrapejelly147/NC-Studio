@@ -1,15 +1,21 @@
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, session, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, type MenuItemConstructorOptions } from 'electron'
 import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, translate, type Language, type MessageKey, type Params } from '../i18n'
 import { CHANNELS, type MenuCommand, type OpenedFile, type SaveProjectRequest } from '../preload/api'
 import appIcon from '../../build/icon.png?asset'
 import { parseOpenedFile, parseSaveProjectRequest } from './ipcInput'
 import { deleteLibrary, listLibraries, saveLibrary } from './libraries'
 import { addRecent, hasRecent, listRecent, loadRecent, removeRecent } from './recent'
+import { setValidationLanguage } from '../core/config/load'
+import { readProgramText, writeProgramText } from './programText'
 import { createTrustedPaths } from './trustedPaths'
-app.setAppUserModelId('cn.ncstudio.training.desktop')
+
+app.commandLine.appendSwitch('disable-background-networking')
+if (process.platform === 'win32') app.setAppUserModelId('cn.ncstudio.training.desktop')
+// Preserve an explicit profile for portable and automated runs.
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', join(app.getPath('appData'), 'NC-Studio-Training'))
 
 const PROJECT_EXTENSION = 'cncsim'
 const PROGRAM_EXTENSIONS = ['nc', 'tap', 'ngc', 'cnc', 'min', 'txt', 'iso', 'mpf', 'eia', 'ptp']
@@ -133,7 +139,7 @@ async function saveProgram(win: BrowserWindow | undefined, file: OpenedFile, sav
   if (saveAs || !trusted.has(path) || !existsSync(dirname(path))) {
     const opts = {
       title: t('dialog.saveProgram'),
-      defaultPath: isAbsolute(path) ? path : join(app.getPath('documents'), file.name),
+      defaultPath: isAbsolute(path) ? path : file.name,
       filters: [
         { name: t('dialog.filterCnc'), extensions: PROGRAM_EXTENSIONS },
         { name: t('dialog.filterAll'), extensions: ['*'] }
@@ -143,8 +149,7 @@ async function saveProgram(win: BrowserWindow | undefined, file: OpenedFile, sav
     if (r.canceled || !r.filePath) return null
     path = r.filePath
   }
-  // Same encoding as reading, so accents in old comments survive a round trip
-  await writeFile(path, file.text, 'latin1')
+  await writeProgramText(path, file.text, file.path)
   trusted.grant(path)
   addRecent(path)
   recentChanged()
@@ -194,8 +199,7 @@ async function readProgram(path: string): Promise<OpenedFile | null> {
   trusted.grant(path)
   addRecent(path)
   recentChanged()
-  // CNC programs are usually ASCII; latin1 keeps accents in old comments.
-  if (extname(path).toLowerCase() !== `.${PROJECT_EXTENSION}`) return { name: basename(path), path, text: await readFile(path, 'latin1') }
+  if (extname(path).toLowerCase() !== `.${PROJECT_EXTENSION}`) return { name: basename(path), path, text: await readProgramText(path) }
 
   // Project: the renderer validates it; here only its program path is needed
   const projectText = await readFile(path, 'utf8')
@@ -211,7 +215,7 @@ async function readProgram(path: string): Promise<OpenedFile | null> {
   return {
     name: program ? basename(program) : basename(path),
     path: program,
-    text: found ? await readFile(program, 'latin1') : '',
+    text: found ? await readProgramText(program) : '',
     project: { path, text: projectText, programMissing: !found }
   }
 }
@@ -241,8 +245,12 @@ async function saveProject(win: BrowserWindow | undefined, req: SaveProjectReque
 function applyLanguage(lang: Language): void {
   if (lang === language) return
   language = lang
+  setValidationLanguage(lang)
   buildMenu()
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(CHANNELS.languageChanged, lang)
+  for (const w of BrowserWindow.getAllWindows()) {
+    w.setTitle(t('app.name'))
+    w.webContents.send(CHANNELS.languageChanged, lang)
+  }
 }
 
 async function chooseProgram(win: BrowserWindow | undefined): Promise<OpenedFile | null> {
@@ -269,11 +277,14 @@ async function openProgramFromMenu(win: BrowserWindow | undefined): Promise<void
 }
 
 function createWindow(): BrowserWindow {
+  const { width: workW, height: workH } = screen.getPrimaryDisplay().workAreaSize
+  const width = Math.min(1400, workW - 24)
+  const height = Math.min(880, workH - 24)
   const win = new BrowserWindow({
-    width: 1400,
-    height: 880,
-    minWidth: 900,
-    minHeight: 600,
+    width,
+    height,
+    minWidth: Math.min(840, width),
+    minHeight: Math.min(540, height),
     title: t('app.name'),
     backgroundColor: '#101417',
     // Packaged builds take the icon from the installer; this covers dev mode and the Linux window
@@ -313,9 +324,7 @@ function createWindow(): BrowserWindow {
 }
 
 ipcMain.handle(CHANNELS.setLanguage, (_e, lang: unknown) => {
-  if (!isLanguage(lang) || lang === language) return
-  language = lang
-  buildMenu()
+  if (isLanguage(lang)) applyLanguage(lang)
 })
 
 ipcMain.handle(CHANNELS.openFile, (e) => chooseProgram(BrowserWindow.fromWebContents(e.sender) ?? undefined))
@@ -347,6 +356,9 @@ ipcMain.handle(CHANNELS.removeRecent, (_e, path: unknown) => {
 })
 
 void app.whenReady().then(async () => {
+  setValidationLanguage(language)
+  session.defaultSession.setSpellCheckerEnabled(false)
+  session.defaultSession.setSpellCheckerLanguages([])
   if (app.isPackaged) {
     session.defaultSession.webRequest.onBeforeRequest(
       { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },

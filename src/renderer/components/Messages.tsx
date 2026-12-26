@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import type { ChuckCollision, ConfigIssue, Diagnostic, HolderCollision } from '@core/index'
+import { diagnosticText } from '@i18n/diagnosticText'
 import { alarmText } from '@i18n/machineText'
 import { useI18n } from '../i18n'
 import { configIssueText } from '../messages'
@@ -41,7 +42,7 @@ export const Messages = memo(function Messages({ issues, diagnostics, collisions
           <b>{d.alarm?.code ?? t(`severity.${d.severity}`)}</b>
           <span>
             L{d.line + 1} · {d.alarm?.message && <strong>{alarmText(d, lang)} · </strong>}
-            {t(`diag.${d.code}`, d.params)}
+            {diagnosticText(d, lang)}
           </span>
         </button>
       ))}

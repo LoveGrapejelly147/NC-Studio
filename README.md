@@ -1,3 +1,5 @@
+> **数控实训室 V0.1.0** · [简体中文使用与构建说明](docs/V0.1-简体中文.md)。下文为上游 CNC Simulator 说明，下载及更新方式只适用于原版。
+
 <img src="build/icon.png" alt="" width="96" align="right">
 
 # CNC Simulator

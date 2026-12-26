@@ -1,5 +1,6 @@
 // The setup as the SETTING, OFFSET and WORK pages show it: project, machine, control, stock, offsets, tools.
 import { machineKind, type Control, type Machine, type Stock, type ToolLibrary, type ToolOffsets, type WorkOffsets } from '@core/index'
+import { axesZh, familiesZh, macrosZh } from '@i18n/panelText'
 import { useI18n } from '../i18n'
 import { STOCK_COLOR } from '../project'
 
@@ -39,13 +40,13 @@ export function ProjectBlock({ path, onSave }: { path: string | null; onSave: ()
 }
 
 export function MachineBlock({ machine }: { machine: Machine }) {
-  const { t, l } = useI18n()
+  const { lang, t, l } = useI18n()
   return (
     <div className="block">
       <h2>{t('machine.title')}</h2>
       <p className="muted">
         {machine.manufacturer ? `${machine.manufacturer} · ` : ''}
-        {t(`machineType.${machine.type}`)} · {machine.kinematics}
+        {t(`machineType.${machine.type}`)} · {lang === 'zh-CN' ? axesZh[machine.kinematics] : machine.kinematics}
       </p>
       <table className="table">
         <thead>
@@ -71,15 +72,15 @@ export function MachineBlock({ machine }: { machine: Machine }) {
 
 /** The control's dialect, and a warning when it is for another kind of machine. */
 export function ControlBlock({ control, machine }: { control: Control; machine: Machine | undefined }) {
-  const { t } = useI18n()
+  const { lang, t } = useI18n()
   return (
     <div className="block">
       <h2>{t('control.title')}</h2>
       <p className="muted">
         {t('control.summary', {
-          family: control.family,
+          family: lang === 'zh-CN' ? familiesZh[control.family] : control.family,
           system: control.dialect.gCodeSystem,
-          macro: control.dialect.macro,
+          macro: lang === 'zh-CN' ? macrosZh[control.dialect.macro] : control.dialect.macro,
           g: Object.keys(control.gCodes).length,
           m: Object.keys(control.mCodes).length
         })}
@@ -165,7 +166,12 @@ export function ToolOffsetsBlock({ offsets, lathe, onEdit }: { offsets: ToolOffs
 }
 
 export function ToolsBlock({ tools, onEdit }: { tools: ToolLibrary | null; onEdit: () => void }) {
-  const { t, l } = useI18n()
+  const { lang, t, l } = useI18n()
+  const holderName = (id: string | undefined) => {
+    if (!id) return t('tools.noHolder')
+    if (lang !== 'zh-CN') return id
+    return l(tools?.holders.find((holder) => holder.id === id)?.name) || id
+  }
   return (
     <div className="block">
       <Heading title={t('tools.title')} onEdit={onEdit} />
@@ -174,7 +180,7 @@ export function ToolsBlock({ tools, onEdit }: { tools: ToolLibrary | null; onEdi
         {tools?.tools.map((tool) => (
           <li key={tool.number}>
             <b>T{String(tool.number).padStart(2, '0')}</b> {l(tool.name)}
-            <span className="muted"> · {t('tools.radius', { radius: tool.diameter / 2 })} · {tool.holder ?? t('tools.noHolder')}</span>
+            <span className="muted"> · {t('tools.radius', { radius: tool.diameter / 2 })} · {holderName(tool.holder)}</span>
           </li>
         ))}
       </ul>

@@ -1,4 +1,5 @@
 import type { Diagnostic } from '@core/index'
+import { diagnosticText } from '@i18n/diagnosticText'
 import { alarmText } from '@i18n/machineText'
 import { useI18n } from '../i18n'
 
@@ -13,7 +14,7 @@ export function AlarmLine({ alarm, onGo }: { alarm: Diagnostic | undefined; onGo
     <button className="alarm-line" title={t('alarm.goHint')} onClick={() => onGo(alarm)}>
       <b>ALM</b>
       <span className="code">{alarm.alarm?.code ?? t('severity.alarm')}</span>
-      <span className="text">{alarmText(alarm, lang) ?? t(`diag.${alarm.code}`, alarm.params)}</span>
+      <span className="text">{alarmText(alarm, lang) ?? diagnosticText(alarm, lang)}</span>
       <span className="where">{t('alarm.line', { line: alarm.line + 1 })}</span>
     </button>
   )

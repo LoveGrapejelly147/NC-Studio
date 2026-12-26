@@ -5,10 +5,13 @@ directories:
   buildResources: build
 artifactName: ${name}-${version}-${arch}.${ext}
 publish: null
+electronDist: node_modules/electron/dist
 files:
   - out/**
   - package.json
 extraResources:
+  - from: docs/V0.1-简体中文.md
+    to: 使用说明.md
   - from: LICENSE
     to: LICENSE-NC-Studio.txt
   - from: configs
@@ -24,9 +27,9 @@ nsis:
   # Offers "only for me" (no admin) or "for all users"
   perMachine: false
   allowToChangeInstallationDirectory: true
-  createDesktopShortcut: true
-  createStartMenuShortcut: true
-  runAfterFinish: true
+  createDesktopShortcut: false
+  createStartMenuShortcut: false
+  runAfterFinish: false
   license: LICENSE
   # Artwork rendered by `npm run icons` (24-bit BMP, as NSIS requires)
   installerSidebar: build/installerSidebar.bmp

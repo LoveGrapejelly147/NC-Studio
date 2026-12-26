@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { panelKeyText } from '@i18n/panelText'
 import { Dialog } from './Dialog'
 import { useI18n } from '../i18n'
 import { usePlatform } from '../platform'
@@ -49,7 +50,7 @@ export function HelpMenu({ learn, onLearn, onTour, onShortcuts }: Props) {
 
 /** Keyboard shortcuts, as a small dialog. */
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
-  const { t } = useI18n()
+  const { lang, t } = useI18n()
   const platform = usePlatform()
   const mod = platform.os === 'darwin' ? '⌘' : 'Ctrl'
   const rows: [string, string][] = [
@@ -58,8 +59,8 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     [`${mod}+S`, t('menu.save')],
     [`${mod}+Shift+S`, t('menu.saveAs')],
     [`${mod}+W`, t('menu.closeTab')],
-    [t('keys.space'), 'CYCLE START / FEED HOLD'],
-    ['Esc', 'RESET'],
+    [t('keys.space'), panelKeyText('CYCLE START / FEED HOLD', lang)],
+    ['Esc', panelKeyText('RESET', lang)],
     ['S', t('panel.singleBlock')],
     ['F', t('view.fitHint')],
     [`${mod}+F`, t('keys.find')]

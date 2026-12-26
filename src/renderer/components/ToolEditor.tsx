@@ -19,7 +19,7 @@ const TYPES = ToolSchema.shape.type.options
 const INSERTS = ToolSchema.shape.insert.unwrap().options
 type ToolType = (typeof TYPES)[number]
 
-const EMPTY: ToolLibrary = { id: 'project-tools', name: 'Project tools', units: 'mm', holders: [], tools: [] }
+const EMPTY: ToolLibrary = { id: 'project-tools', name: { en: 'Project tools', 'zh-CN': '工程刀具', 'pt-BR': 'Ferramentas do projeto', es: 'Herramientas del proyecto' }, units: 'mm', holders: [], tools: [] }
 
 const slug = (s: string) =>
   s

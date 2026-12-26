@@ -1,50 +1,44 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { setValidationLanguage } from '@core/index'
 import {
-  DEFAULT_LANGUAGE,
   isLanguage,
   localize,
-  resolveLanguage,
+  readSavedLanguage,
+  saveLanguage,
   translate,
   type Language,
   type LocalizedText,
   type MessageKey,
   type Params
 } from '@i18n/index'
+import { setValidationLanguage } from '@core/index'
 import { storage, usePlatform } from './platform'
-
-const STORAGE_KEY = 'cncsim.language'
 
 interface I18n {
   lang: Language
   setLang: (lang: Language) => void
   t: (key: MessageKey, params?: Params) => string
-  /** Picks the current language out of a config text ({ "en": ..., "pt-BR": ... }). */
+  /** Picks the current language out of a config text ({ "en": ..., "pt-BR": ..., "zh-CN": ... }). */
   l: (text: LocalizedText | undefined) => string
 }
 
 const I18nContext = createContext<I18n | null>(null)
 
-function storedLanguage(): Language {
-  const v = storage.get(STORAGE_KEY)
-  return v ? resolveLanguage(v) : DEFAULT_LANGUAGE
-}
-
 export function I18nProvider({ children }: { children: ReactNode }) {
   const platform = usePlatform()
-  const [lang, setLangState] = useState<Language>(storedLanguage)
+  const [lang, setLangState] = useState<Language>(() => readSavedLanguage(storage))
 
   // Validation messages must follow the language before the first render that validates.
   setValidationLanguage(lang)
 
   useEffect(() => {
     document.documentElement.lang = lang
+    document.title = translate(lang, 'app.name')
     platform.setLanguage(lang)
   }, [platform, lang])
 
   const setLang = useCallback((next: Language) => {
     setLangState(next)
-    storage.set(STORAGE_KEY, next)
+    saveLanguage(storage, next)
   }, [])
 
   // Desktop: the language is picked in the native Language menu.

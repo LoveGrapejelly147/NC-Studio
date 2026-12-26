@@ -53,6 +53,7 @@ import type { ViewKind } from './views'
 import { ViewToolbar } from './components/ViewToolbar'
 import { FeatureTree } from './components/FeatureTree'
 import { AlarmLine } from './components/AlarmLine'
+import { diagnosticText } from '@i18n/diagnosticText'
 import { alarmText, machineText } from '@i18n/machineText'
 import { useI18n } from './i18n'
 import { useCodePanel } from './useCodePanel'
@@ -798,7 +799,7 @@ export function Workspace({ init, cfg, active, layout, learn, onLearn, onHelp, o
                                   <div className="alarm-detail">
                                     <b>{stoppedBy.alarm?.code ?? t('severity.alarm')}</b>
                                     {stoppedBy.alarm?.message && <span className="machine-msg">{alarmText(stoppedBy, lang)}</span>}
-                                    <span>{t(`diag.${stoppedBy.code}`, stoppedBy.params)}</span>
+                                    <span>{diagnosticText(stoppedBy, lang)}</span>
                                     <button className="btn tiny" onClick={() => jumpToDiagnostic(stoppedBy)}>
                                       {t('alarm.line', { line: stoppedBy.line + 1 })} →
                                     </button>
