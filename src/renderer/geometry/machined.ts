@@ -1,8 +1,9 @@
 // Meshes of the stock being cut, and the replay of the cuts as playback moves: plain three.js
 // geometry, so the 3D view only draws it and the tests can check it.
-import { BufferAttribute, BufferGeometry, Color, LatheGeometry, Sphere, Uint32BufferAttribute, Vector2, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Color, Sphere, Uint32BufferAttribute, Vector2, Vector3 } from 'three'
 import type { Heightfield, Hole, Move, TurnProfile } from '@core/index'
 import { sharpLathe } from './sharpLathe'
+import { activeThreadSpans, appendThreadSection, buffersToGeometry, type RawMeshBuffers } from './threadMesh'
 
 /** Machined surfaces get a light, cool tint, so cut and raw stock read apart at a glance. */
 export const cutColor = (base: string) => new Color(base).lerp(new Color('#bfe6ff'), 0.55)
@@ -63,7 +64,11 @@ export function replayTo<T>(
 }
 
 export const copyHeightfield = (h: Heightfield): Heightfield => ({ ...h, heights: h.heights.slice() })
-export const copyProfile = (p: TurnProfile): TurnProfile => ({ ...p, radii: p.radii.slice() })
+export const copyProfile = (p: TurnProfile): TurnProfile => ({
+  ...p,
+  radii: p.radii.slice(),
+  threads: p.threads.map((t) => ({ ...t }))
+})
 
 /** Whether the hole's center is on this stock (a program can drill parts in other vises too). */
 const onStock = (h: Heightfield, hole: Hole) =>
@@ -197,24 +202,143 @@ export function writeCells(g: BufferGeometry, h: Heightfield, [i0, j0, i1, j1]: 
   index.needsUpdate = true
 }
 
-/** Turned bar: the outline from the axis at the face, along the radii, back to the axis at the chuck end. */
-export function barGeometry(p: TurnProfile, color: string, _version = 0): LatheGeometry {
-  const back = p.face - (p.radii.length - 1) * p.cell
-  const pts = [new Vector2(0, p.face)]
-  p.radii.forEach((r, i) => pts.push(new Vector2(Math.max(r, 0.01), p.face - i * p.cell)))
-  pts.push(new Vector2(0, back))
-  // LatheGeometry faces outward when the profile goes up its axis: from the back to the face
-  const g = sharpLathe(pts.reverse(), 72)
+/** Linearly interpolates the 1D turned outer profile radius at axial position `z`. */
+function sampleProfileRadius(p: TurnProfile, z: number): number {
+  const f = (p.face - z) / p.cell
+  const i0 = Math.min(p.radii.length - 1, Math.max(0, Math.floor(f)))
+  const i1 = Math.min(p.radii.length - 1, i0 + 1)
+  const r0 = p.radii[i0] ?? p.radius
+  const r1 = p.radii[i1] ?? p.radius
+  return r0 + (r1 - r0) * Math.min(1, Math.max(0, f - i0))
+}
+
+/** Removes redundant collinear points on straight cylinders/cones so non-threaded bar sections stay compact. */
+function simplifyLathePoints(pts: Vector2[], stockRadius: number): Vector2[] {
+  if (pts.length <= 2) return pts
+  const out: Vector2[] = [pts[0] as Vector2]
+  const isCut = (r: number) => r < stockRadius - 1e-3
+  for (let i = 1; i + 1 < pts.length; i++) {
+    const a = out[out.length - 1] as Vector2
+    const p = pts[i] as Vector2
+    const b = pts[i + 1] as Vector2
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const len = Math.hypot(dx, dy)
+    const dist = len > 1e-9 ? Math.abs(dx * (a.y - p.y) - dy * (a.x - p.x)) / len : Math.hypot(p.x - a.x, p.y - a.y)
+    if (dist > 1e-4 || isCut(p.x) !== isCut(a.x) || isCut(p.x) !== isCut(b.x)) out.push(p)
+  }
+  out.push(pts[pts.length - 1] as Vector2)
+  return out
+}
+
+/** Appends a sharpLathe segment (in Y-axis convention) into `out` and disposes the temporary lathe geometry. */
+function appendLatheSegment(out: RawMeshBuffers, pts: Vector2[], stockRadius: number, raw: Color, cut: Color): void {
+  if (pts.length < 2) return
+  // LatheGeometry faces outward when the profile goes up its axis: from back (-Z) to face (+Z)
+  const g = sharpLathe(simplifyLathePoints(pts, stockRadius).reverse(), 72)
   const pos = g.getAttribute('position') as BufferAttribute
-  const colors = new Float32Array(pos.count * 3)
+  const nor = g.getAttribute('normal') as BufferAttribute
+  const idx = g.getIndex()
+  const push = (k: number) => {
+    const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k)
+    const nx = nor.getX(k), ny = nor.getY(k), nz = nor.getZ(k)
+    const nLen = Math.hypot(nx, ny, nz) || 1
+    const c = Math.hypot(x, z) < stockRadius - 1e-3 ? cut : raw
+    out.pos.push(x, y, z)
+    out.nor.push(nx / nLen, ny / nLen, nz / nLen)
+    out.col.push(c.r, c.g, c.b)
+  }
+  if (idx) for (let i = 0; i < idx.count; i++) push(idx.getX(i))
+  g.dispose()
+}
+
+/** Turned bar: plain sharpLathe when unthreaded, or combined lathe + helical 3D thread mesh when threaded. */
+export function barGeometry(p: TurnProfile, color: string, _version = 0): BufferGeometry {
+  const n = p.radii.length
+  const back = p.face - (n - 1) * p.cell
   const raw = new Color(color)
   const cut = cutColor(color)
-  for (let k = 0; k < pos.count; k++) {
-    const c = Math.hypot(pos.getX(k), pos.getZ(k)) < p.radius - 1e-3 ? cut : raw
-    colors.set([c.r, c.g, c.b], k * 3)
+  const spans = activeThreadSpans(p.face, p.cell, n, p.threads, (i) => p.radii[i] ?? p.radius)
+
+  if (!spans.length) {
+    const pts = [new Vector2(0, p.face)]
+    p.radii.forEach((r, i) => pts.push(new Vector2(Math.max(r, 0.01), p.face - i * p.cell)))
+    pts.push(new Vector2(0, back))
+    // LatheGeometry faces outward when the profile goes up its axis: from the back to the face
+    const g = sharpLathe(pts.reverse(), 72)
+    const pos = g.getAttribute('position') as BufferAttribute
+    const colors = new Float32Array(pos.count * 3)
+    for (let k = 0; k < pos.count; k++) {
+      const c = Math.hypot(pos.getX(k), pos.getZ(k)) < p.radius - 1e-3 ? cut : raw
+      colors.set([c.r, c.g, c.b], k * 3)
+    }
+    g.setAttribute('color', new BufferAttribute(colors, 3))
+    return g
   }
-  g.setAttribute('color', new BufferAttribute(colors, 3))
-  return g
+
+  const out: RawMeshBuffers = { pos: [], nor: [], col: [] }
+  const outerAt = (z: number) => sampleProfileRadius(p, z)
+
+  // Adjacent turned radius on each side of a threaded span: smooth if continuous/chamfered, step wall if shouldered.
+  const rightBoundary = (iStart: number) => {
+    if (iStart <= 0) return { r: 0, facedOff: true }
+    const prev = p.radii[iStart - 1] ?? 0
+    if (prev <= 0.01) {
+      let anySolid = false
+      for (let k = 0; k < iStart; k++) if ((p.radii[k] ?? 0) > 0.01) { anySolid = true; break }
+      if (!anySolid) return { r: 0, facedOff: true }
+    }
+    const curr = p.radii[iStart] ?? 0
+    return { r: Math.abs(curr - prev) <= p.cell * 1.5 ? curr : prev, facedOff: false }
+  }
+  const leftBoundary = (iEnd: number) => {
+    if (iEnd >= n - 1) return { r: 0, atBack: true }
+    const curr = p.radii[iEnd] ?? 0
+    const next = p.radii[iEnd + 1] ?? 0
+    return { r: Math.abs(curr - next) <= p.cell * 1.5 ? curr : next, atBack: false }
+  }
+
+  // Non-threaded segment before the first span (face side: indices 0 .. first.iStart - 1)
+  const first = spans[0] as (typeof spans)[number]
+  const firstRight = rightBoundary(first.iStart)
+  if (!firstRight.facedOff) {
+    const pts = [new Vector2(0, p.face)]
+    for (let i = 0; i < first.iStart; i++) pts.push(new Vector2(Math.max(p.radii[i] ?? 0, 0.01), p.face - i * p.cell))
+    pts.push(new Vector2(Math.max(firstRight.r, 0.01), first.zMax))
+    appendLatheSegment(out, pts, p.radius, raw, cut)
+  }
+
+  for (let s = 0; s < spans.length; s++) {
+    const span = spans[s] as (typeof spans)[number]
+    const rightB = s === 0 ? firstRight : rightBoundary(span.iStart)
+    const leftB = leftBoundary(span.iEnd)
+
+    appendThreadSection(out, {
+      span,
+      cut,
+      outerAt,
+      adjLeftAt: () => leftB.r,
+      adjRightAt: () => rightB.r,
+      yAxis: true
+    })
+
+    // Non-threaded segment after this span (up to the next span or the back face)
+    const nextSpan = spans[s + 1]
+    if (nextSpan) {
+      const nextRight = rightBoundary(nextSpan.iStart)
+      const pts = [new Vector2(Math.max(leftB.r, 0.01), span.zMin)]
+      for (let i = span.iEnd + 1; i < nextSpan.iStart; i++) pts.push(new Vector2(Math.max(p.radii[i] ?? 0, 0.01), p.face - i * p.cell))
+      pts.push(new Vector2(Math.max(nextRight.r, 0.01), nextSpan.zMax))
+      appendLatheSegment(out, pts, p.radius, raw, cut)
+    } else if (!leftB.atBack) {
+      const pts = [new Vector2(Math.max(leftB.r, 0.01), span.zMin)]
+      for (let i = span.iEnd + 1; i < n; i++) pts.push(new Vector2(Math.max(p.radii[i] ?? 0, 0.01), p.face - i * p.cell))
+      pts.push(new Vector2(0, back))
+      appendLatheSegment(out, pts, p.radius, raw, cut)
+    }
+  }
+
+  return buffersToGeometry(out)
 }
 
 /** A heightfield's surface: one vertex per point, two triangles per cell (written by writeCells). */

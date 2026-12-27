@@ -1,10 +1,12 @@
 // Guided exercises: a statement, a starting program and a reference solution. The student's part is
 // checked against the part the solution machines, cell by cell, on the same stock.
+import { previewFits } from './helixBudget'
+import { sampleAngles } from './helixComparison'
 import { z } from 'zod'
 import { parse, validate, type LoadResult } from './config/load'
 import { StockSchema, WorkOffsetsSchema, type Stock } from './config/project'
 import { LocalizedTextSchema } from './config/schema'
-import { createHeightfield, createProfile, cutHeightfield, cutProfile } from './removal'
+import { createHeightfield, createProfile, cutHeightfield, cutProfile, surfaceRadius } from './removal'
 import type { Move, Vec3 } from './types'
 
 export const ExerciseSchema = z.object({
@@ -34,6 +36,7 @@ export function loadExercise(data: unknown, source = 'exercise'): LoadResult<Exe
 
 /** How far the student's part is from the solution's. Lathes give diameters. */
 export interface PartComparison {
+  review?: boolean
   /** Material still there that the solution removes (mm), and where the most is. */
   left: number
   leftAt: Vec3 | null
@@ -53,11 +56,34 @@ export function compareParts(reference: readonly Move[], student: readonly Move[
     const got = createProfile(stock, zero)
     for (const m of reference) cutProfile(ref, m)
     for (const m of student) cutProfile(got, m)
+    if (!previewFits(ref.threads, ref.cell) || !previewFits(got.threads, got.cell) ||
+        [reference,student].some(list=>list.some(m=>m.thread && (!(m.state.feed > 1e-4) || !Number.isFinite(m.state.feed))))) {
+      out.review = true
+    }
     for (let i = 0; i < ref.radii.length; i++) {
-      const d = 2 * ((got.radii[i] ?? 0) - (ref.radii[i] ?? 0))
-      const at: Vec3 = [ref.radii[i] ?? 0, 0, ref.face - i * ref.cell]
+      const z = ref.face - i * ref.cell
+      const rRef = ref.radii[i] ?? 0
+      const rGot = got.radii[i] ?? 0
+      const d = 2 * (rGot - rRef)
+      const at: Vec3 = [rRef, 0, z]
       if (d > out.left) Object.assign(out, { left: d, leftAt: at })
       if (-d > out.gouge) Object.assign(out, { gouge: -d, gougeAt: at })
+      if (out.review || (!ref.threads.length && !got.threads.length)) continue
+      const active = (t: {zMin:number; zMax:number}) => t.zMin <= z && z <= t.zMax
+      const a = ref.threads.filter(active)
+      const b = got.threads.filter(active)
+      if (!a.length && !b.length) continue
+      if (a.length > 1 || b.length > 1) {
+        out.review = true
+        continue
+      }
+      for (const theta of sampleAngles(z, a, b)) {
+        const r = surfaceRadius(rRef, a, z, theta)
+        const diff = 2 * (surfaceRadius(rGot, b, z, theta) - r)
+        const point: Vec3 = [r * Math.cos(theta), r * Math.sin(theta), z]
+        if (diff > out.left + 1e-9) Object.assign(out, { left: diff, leftAt: point })
+        if (-diff > out.gouge + 1e-9) Object.assign(out, { gouge: -diff, gougeAt: point })
+      }
     }
     return out
   }

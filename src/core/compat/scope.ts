@@ -26,7 +26,7 @@ export function capability(machine:string,control:string,f:Feature){
  if(f==='钻孔与返回'&&hole)return entry('支持','仅 O2001 四孔 G81/G83，R2 与 Z50','HOLE-06')
  if(f==='攻丝'&&hole)return entry('部分支持','仅 G84 运动和反转，无主轴同步','HOLE-06')
  if(f==='粗精车'&&l01)return entry('部分支持','L01 粗精车轮廓，未覆盖全部循环参数','SYS-04')
- if(f==='螺纹'&&machine==='romi-gl300'&&control==='fanuc-0i-tf-system-b')return entry('部分支持','O1002 教学刀路，不校核实体牙型','O1002')
+ if(f==='螺纹'&&machine==='romi-gl300'&&control==='fanuc-0i-tf-system-b')return entry('部分支持','O1002 螺旋外螺纹示意与分刀，未验证实体牙型精度','O1002')
  if((m01||l01||hole)&&['程序格式','坐标','进给','刀补与偏置','换刀'].includes(f))return entry('部分支持','只覆盖本地样例及其刀表、工件坐标',hole?'HOLE-06':'SYS-04')
  if(f==='模式与复位'||f==='报警')return entry('部分支持','保留教学面板和配置诊断，无实机复位等效结论','V05/537230d')
  return entry('待核实','未核定该机床和控制器组合的此项能力','V05/537230d')

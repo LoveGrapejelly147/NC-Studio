@@ -102,7 +102,7 @@ export function renderPart(src: PartSource): string | null {
     const parts = liveBarParts(b)
     drawLiveBar(parts, b, color, true)
     const bar = new Group()
-    bar.add(new Mesh(parts.outer, parts.outerMaterial), new Mesh(parts.face, parts.faceMaterial))
+    bar.add(new Mesh(parts.outer, parts.outerMaterial), new Mesh(parts.threads, parts.outerMaterial), new Mesh(parts.face, parts.faceMaterial))
     // The spindle axis (Z) across the picture, face to the right, as the turned bars
     bar.rotation.y = Math.PI / 2
     part.add(bar)
@@ -153,9 +153,9 @@ export function renderPart(src: PartSource): string | null {
   return url
 }
 
-// Bumped when the drawing changes (2: turned bars faced inward before; 3: live tool cuts drawn), so
+// Bumped when the drawing changes (2: turned bars faced inward before; 3: live tool cuts drawn; 4: 3D helical threads), so
 // old pictures are redrawn
-const PREFIX = 'cncsim.thumb3.'
+const PREFIX = 'cncsim.thumb4.'
 /** Short stable key for a part: same program, machine and stock give the same picture. */
 export function thumbKey(...parts: string[]): string {
   let h = 2166136261

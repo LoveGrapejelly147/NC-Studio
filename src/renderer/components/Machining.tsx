@@ -165,6 +165,7 @@ function LiveToolBar({ moves, index, stock, zero, ballTools, radialTools, color 
   return (
     <>
       <mesh geometry={parts.outer} material={parts.outerMaterial} />
+      <mesh geometry={parts.threads} material={parts.outerMaterial} />
       <mesh geometry={parts.face} material={parts.faceMaterial} />
     </>
   )

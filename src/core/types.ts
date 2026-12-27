@@ -112,6 +112,10 @@ export interface Move {
   compCancel?: boolean
   /** Thread cutting, tied to the spindle: the feed override does not apply, the spindle override does. */
   thread?: boolean
+  /** Included thread profile angle in degrees (from G76 P m r a; defaults to 60°). */
+  threadAngle?: number
+  /** Thread exit chamfer / pullout length in multiples of lead (from G76 P m r a). */
+  threadChamfer?: number
   /** Grooving insert spans Z from its programmed edge to edge + signed width. */
   grooveWidth?: number
 }

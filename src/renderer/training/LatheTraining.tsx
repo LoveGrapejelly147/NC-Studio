@@ -250,7 +250,7 @@ function ThreadReport(p:MountedProps) {
   if (!rows.length) return null
   return <details data-lathe="threads" open><summary>螺纹刀路 · {rows.length} 刀</summary>
     <div className="lt-pad">
-      <p>数值为仿真轨迹，模型仅表示回转包络，未生成实体牙型。有效长按进给与棒料轴向范围的交集计算。选择一刀可定位。</p>
+      <p>选择刀次查看轨迹。三维外螺纹为教学示意，剖面量取外径包络。有效长取进给与棒料轴向范围的交集。超出网格预算或螺纹重叠时仅显示包络。</p>
       <div className="lt-thread-list">
         {rows.map(r=><button className={p.index===r.index?'active':''} key={r.index} onClick={()=>p.seekMove(r.index)}>
           <b>第 {r.pass} 刀 · L{r.line+1} Ø{r.diameter}</b>

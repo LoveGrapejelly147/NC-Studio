@@ -15,8 +15,9 @@ import {
   Vector4,
   type WebGLProgramParametersWithUniforms
 } from 'three'
-import { takeDirty, takeDirtyRows, type BarModel, type Vec3 } from '@core/index'
+import { takeDirty, takeDirtyRows, threadRootAt, type BarModel, type Vec3 } from '@core/index'
 import { cutColor, gridGeometry, writeCells } from './machined'
+import { activeThreadSpans, appendThreadSection, buffersToGeometry, type ActiveThreadSpan, type RawMeshBuffers } from './threadMesh'
 
 export type LiveBarParts = ReturnType<typeof liveBarParts>
 
@@ -44,15 +45,44 @@ export function liveBarParts(b: BarModel) {
     m.customProgramCacheKey = () => discard
     return m
   }
+  const threads = buffersToGeometry({ pos: [], nor: [], col: [] })
   return {
     faceTex,
     radialTex,
     outer: barSurfaceGeometry(b),
+    threads,
     face: gridGeometry(h),
     // A hair of tolerance, so surfaces exactly on the other map's boundary stay drawn
     outerMaterial: material('if (vPart.z > faceAt(vPart.xy) + 0.01) discard;'),
     faceMaterial: material('if (vPart.z > uFaceGrid.w - 0.001 || length(vPart.xy) > radiusAt(vPart) + 0.01) discard;')
   }
+}
+
+function rowMaxRadius(b: BarModel, row: number): number {
+  let max = 0
+  const base = row * b.nTheta
+  for (let c = 0; c < b.nTheta; c++) {
+    const v = b.radii[base + c] ?? 0
+    if (v > max) max = v
+  }
+  return max
+}
+
+/** Bilinearly samples the outer radius of `b` at part coordinates (z, theta). */
+function sampleBarRadius(b: BarModel, z: number, theta: number): number {
+  const f = (b.face - z) / b.cell
+  const i0 = Math.min(b.nz - 1, Math.max(0, Math.floor(f)))
+  const i1 = Math.min(b.nz - 1, i0 + 1)
+  const fv = Math.min(1, Math.max(0, f - i0))
+  const uRaw = (((theta % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * b.nTheta
+  const c0 = Math.floor(uRaw) % b.nTheta
+  const c1 = (c0 + 1) % b.nTheta
+  const fu = uRaw - Math.floor(uRaw)
+  const a = b.radii[i0 * b.nTheta + c0] ?? b.radius
+  const bb = b.radii[i0 * b.nTheta + c1] ?? b.radius
+  const cc = b.radii[i1 * b.nTheta + c0] ?? b.radius
+  const d = b.radii[i1 * b.nTheta + c1] ?? b.radius
+  return (a + (bb - a) * fu) * (1 - fv) + (cc + (d - cc) * fu) * fv
 }
 
 /** Writes the model into the parts: all of it, or only the rows and cells cut since the last time. */
@@ -61,8 +91,27 @@ export function drawLiveBar(parts: LiveBarParts, model: BarModel, color: string,
   const cells = takeDirty(model.faceMap)
   const h = model.faceMap
   if (full || rows) {
-    writeBarRows(parts.outer, model, full ? [0, model.nz - 1] : (rows ?? [0, 0]), color)
+    const spans = activeThreadSpans(model.face, model.cell, model.nz, model.threads, (r) => rowMaxRadius(model, r))
+    const hasOldThreads = parts.threads.getAttribute('position').count > 0
+    // Rebuild full outer rows when threads are present or cleared so tucked rows stay synchronized.
+    const rowRange: readonly [number, number] = full || spans.length > 0 || hasOldThreads ? [0, model.nz - 1] : (rows ?? [0, 0])
+    writeBarRows(parts.outer, model, rowRange, color, spans)
     upload(parts.radialTex, model.radii)
+    if (spans.length > 0) {
+      const out: RawMeshBuffers = { pos: [], nor: [], col: [] }
+      const cut = cutColor(color)
+      const outerAt = (z: number, theta: number) => sampleBarRadius(model, z, theta)
+      for (const span of spans) {
+        const leftRow = span.iEnd + 1
+        const rightRow = span.iStart - 1
+        const leftAt = (theta: number) => (leftRow >= model.nz ? 0 : sampleBarRadius(model, model.face - leftRow * model.cell, theta))
+        const rightAt = (theta: number) => (rightRow < 0 ? 0 : sampleBarRadius(model, model.face - rightRow * model.cell, theta))
+        appendThreadSection(out, { span, cut, outerAt, adjLeftAt: leftAt, adjRightAt: rightAt, yAxis: false })
+      }
+      buffersToGeometry(out, parts.threads)
+    } else if (hasOldThreads) {
+      buffersToGeometry({ pos: [], nor: [], col: [] }, parts.threads)
+    }
   }
   if (full || cells) {
     writeCells(parts.face, h, full ? [0, 0, h.nx - 1, h.ny - 1] : (cells ?? [0, 0, 0, 0]), color)
@@ -71,7 +120,7 @@ export function drawLiveBar(parts: LiveBarParts, model: BarModel, color: string,
 }
 
 export function disposeLiveBar(parts: LiveBarParts): void {
-  for (const d of [parts.faceTex, parts.radialTex, parts.outer, parts.face, parts.outerMaterial, parts.faceMaterial]) d.dispose()
+  for (const d of [parts.faceTex, parts.radialTex, parts.outer, parts.threads, parts.face, parts.outerMaterial, parts.faceMaterial]) d.dispose()
 }
 
 /** Copies a map into its texture and sends it to the GPU on the next frame. */
@@ -142,7 +191,7 @@ function barSurfaceGeometry(b: BarModel) {
 }
 
 /** Writes the mesh rows that show model rows r0…r1 (and their neighbors, for the normals). */
-function writeBarRows(g: BufferGeometry, b: BarModel, [r0, r1]: readonly [number, number], color: string) {
+function writeBarRows(g: BufferGeometry, b: BarModel, [r0, r1]: readonly [number, number], color: string, spans: readonly ActiveThreadSpan[] = []) {
   const pos = g.getAttribute('position') as BufferAttribute
   const nor = g.getAttribute('normal') as BufferAttribute
   const col = g.getAttribute('color') as BufferAttribute
@@ -150,15 +199,27 @@ function writeBarRows(g: BufferGeometry, b: BarModel, [r0, r1]: readonly [number
   const raw = new Color(color)
   const cut = cutColor(color)
   const step = (2 * Math.PI) / b.nTheta
+  // Rows covered by a helical thread mesh are tucked just inside the thread root so parts.outer never Z-fights it.
+  const tuckLimit = (modelRow: number): number => {
+    for (const s of spans) {
+      if (modelRow >= s.iStart && modelRow <= s.iEnd) {
+        const z = Math.min(s.zMax, Math.max(s.zMin, b.face - modelRow * b.cell))
+        return Math.max(0, threadRootAt(s.thread, z) - 0.08)
+      }
+    }
+    return Infinity
+  }
   // Mesh row j shows model row j − 1; rows 0 and rows − 1 are the caps on the axis
   const ja = Math.max(0, r0)
   const jb = Math.min(rows - 1, r1 + 2)
   const zOf = (j: number) => b.face - Math.min(Math.max(j - 1, 0), b.nz - 1) * b.cell
-  for (let j = Math.max(0, ja - 1); j <= Math.min(rows - 1, jb + 1); j++)
+  for (let j = Math.max(0, ja - 1); j <= Math.min(rows - 1, jb + 1); j++) {
+    const cap = j === 0 || j === rows - 1 ? 0 : tuckLimit(j - 1)
     for (let c = 0; c < b.nTheta; c++) {
-      const r = j === 0 || j === rows - 1 ? 0 : (b.radii[(j - 1) * b.nTheta + c] ?? b.radius)
+      const r = j === 0 || j === rows - 1 ? 0 : Math.min(b.radii[(j - 1) * b.nTheta + c] ?? b.radius, cap)
       pos.setXYZ(j * b.nTheta + c, r * Math.cos(c * step), r * Math.sin(c * step), zOf(j))
     }
+  }
   const p = (j: number, c: number) => {
     const k = Math.min(rows - 1, Math.max(0, j)) * b.nTheta + ((c + b.nTheta) % b.nTheta)
     return [pos.getX(k), pos.getY(k), pos.getZ(k)] as Vec3

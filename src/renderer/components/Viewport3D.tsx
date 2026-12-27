@@ -28,6 +28,7 @@ import { ChuckModel, TableModel, TailstockModel } from './Fixtures'
 import { RotaryTool, TurningTool } from './ToolModels'
 import { onProfile, pathPoints, snapMeasure, type MeasurePart } from '../geometry/measure'
 import { buildLayer, rotateZ, scaled, toScene, type Layer } from '../geometry/paths'
+import { stockHit } from '../geometry/stockHit'
 import { traceSurface, type SurfaceTrace } from '../surfaceTrace'
 import { useI18n } from '../i18n'
 import { latheToolAngle, viewAngles, viewDirection, type ViewKind } from '../views'
@@ -410,6 +411,7 @@ export function Viewport3D({
   const measured = measuring && picks.session === measuring ? picks.points : []
   const [hover, setHover] = useState<Snap | null>(null)
   const part = useRef<Group>(null)
+  const stockFrame = useRef<Group>(null)
   // The part as cut where playback is (the raw stock with machining off), replayed in a cache of its
   // own the first time a click needs it; a new run or setup starts it over
   const measureKey = useMemo(() => ({ result, stock, stockZero, ballTools, radialTools }), [result, stock, stockZero, ballTools, radialTools])
@@ -428,11 +430,12 @@ export function Viewport3D({
   }
   /** Measuring: a click (not a drag) picks the snapped point; a third click starts over. */
   function inspect(e: ThreeEvent<MouseEvent>) {
-    if (!onSurface || e.delta > 4 || !part.current) return
+    if (!onSurface || e.delta > 4) return
     const hit = e.intersections.find(i => isMeasurable(i.object) && i.object.type === 'Mesh')
     if (!hit) return
-    const p = part.current.worldToLocal(hit.point.clone())
-    onSurface(traceSurface(measurePart, [p.x, p.y, p.z]))
+    // Include spindle rotation, while keeping the mesh's own axis conversion out of stock coordinates.
+    const point = stockHit(stockFrame.current, hit.point)
+    if (point) onSurface(traceSurface(measurePart, point))
   }
   function pick(e: ThreeEvent<MouseEvent>) {
     if (!measuring || e.delta > 4) return
@@ -496,7 +499,7 @@ export function Viewport3D({
         {/* Part side: stock, chuck, path and zeros turn together with the spindle in machine view */}
         <group ref={part} rotation={[0, 0, turn]}>
           <Spin rate={lathe && machineView ? spinRate : 0}>
-            <group userData={MEASURABLE}>
+            <group ref={stockFrame} userData={MEASURABLE}>
               {showStock && stock && (cutting ? null : <Stock stock={stock} faded={faded} zero={stockZero} />)}
               {cutting && <Machining moves={result.moves} index={finished ? result.moves.length - 1 : index} stock={stock} zero={stockZero} lathe={lathe} ballTools={ballTools} radialTools={radialTools} color={stock.color ?? COLORS.stock} />}
             </group>

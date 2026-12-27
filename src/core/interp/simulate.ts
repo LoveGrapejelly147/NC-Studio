@@ -1,3 +1,4 @@
+import { threadFields } from './threadFields'
 import {training} from '../../core/compat/profiles'
 // G-code interpreter. Every G/M code goes through the control's code table and becomes a function
 // ("rapid", "polar-on", "brake-on"…); nothing here is specific to one brand. Diagnostics go through
@@ -275,7 +276,7 @@ export function simulate(input: SimulationInput): SimulationResult {
     roughTurn: { depth: 0, retract: 0 },
     roughFace: { depth: 0, retract: 0 },
     pattern: { reliefX: 0, reliefZ: 0, count: 1 },
-    thread: { repeats: 1, minDepth: 0.1, finish: 0.05 },
+    thread: { repeats: 1, minDepth: 0.1, finish: 0.05, angle: undefined as number | undefined, chamfer: 0 },
     cAxisEnabled: false,
     brake: false,
     tailstock: false,
@@ -484,7 +485,22 @@ export function simulate(input: SimulationInput): SimulationResult {
     // Cutting on a machining center without G43: the tip would be a whole tool length lower
     if (kind === 'feed' && !latheControl && hasLengthComp && st.tool > 0 && st.lengthComp === null)
       diag('warning', 'length-comp-off', { tool: st.tool, length: Math.round((gaugeOf(st.tool) ?? 0) * 1000) / 1000 }, `lc${st.tool}`)
-    const m: Move = { kind, line, points: applyTipShift(points), toolRadius: toolRadius(), durationS, ...snapshot(), ...extra, ...(threadMove && kind === 'feed' ? { thread: true } : {}) }
+    const m: Move = {
+      kind,
+      line,
+      points: applyTipShift(points),
+      toolRadius: toolRadius(),
+      durationS,
+      ...snapshot(),
+      ...extra,
+      ...(threadMove && kind === 'feed'
+        ? {
+            thread: true,
+            ...(threadMeta.angle !== undefined ? { threadAngle: threadMeta.angle } : {}),
+            ...(threadMeta.chamfer ? { threadChamfer: threadMeta.chamfer } : {})
+          }
+        : {})
+    }
     // An L01 exercise shifts programmed destinations. The machine already sits at its reference point.
     if (training(machine.id) === 'turn' && !moves.length && kind === 'rapid' && points.length > 1 && points[0] && offsetOf(st.offset).lessonDiameterShift) {
       m.points[0] = points[0]
@@ -1371,27 +1387,31 @@ export function simulate(input: SimulationInput): SimulationResult {
   // ---------- lathe cycles ----------
   /** Set while a thread is being cut: its moves are marked, the feed override does not apply to them. */
   let threadMove = false
+  let threadMeta: { angle?: number; chamfer?: number } = {}
   /** Where the tool is, as a lathe point (radius, Z). */
   const here = (): P2 => ({ x: pos.X / xDia, z: pos.Z })
 
   /** Thread cutting: F is the lead, fed per revolution whatever G94/G95 says. */
-  function asThread<T>(f: () => T): T {
+  function asThread<T>(f: () => T, meta: { angle?: number; chamfer?: number } = {}): T {
     const saved = st.feedPerMinute
+    const savedMeta = threadMeta
     st.feedPerMinute = false
     threadMove = true
+    threadMeta = meta
     try {
       return f()
     } finally {
       st.feedPerMinute = saved
+      threadMeta = savedMeta
       threadMove = false
     }
   }
 
   /** A cycle's passes as moves: rapids, cutting feed, and threads at the lead per revolution. */
-  function runSteps(steps: Step[]): void {
+  function runSteps(steps: Step[], meta: { angle?: number; chamfer?: number } = {}): void {
     for (const s of steps) {
       const t: Target = { pos: { ...pos, X: s.to.x * xDia, Z: s.to.z }, px: st.px, py: st.py }
-      if (s.kind === 'thread') asThread(() => linear('feed', t))
+      if (s.kind === 'thread') asThread(() => linear('feed', t), meta)
       else linear(s.kind, t)
     }
   }
@@ -1456,8 +1476,17 @@ export function simulate(input: SimulationInput): SimulationResult {
     if (fn === 'thread-multi-cycle') {
       const ends = AXES.some((ax) => W[ax] !== undefined) || [...incremental.keys()].some((k) => W[k] !== undefined)
       if (!ends) {
-        // P m r a: finishing passes, chamfer, tool angle; Q smallest depth; R finishing allowance
-        if (P !== undefined) st.thread = { ...st.thread, repeats: Math.floor(P / 10000) % 100 || 1 }
+        // P m r a: finishing passes, chamfer (0.1 × lead), tool angle; Q smallest depth; R finishing allowance
+        if (P !== undefined) {
+          if (control.id === 'fanuc-0i-tf-system-b') {
+            const fields = threadFields(P)
+            if (!fields || !fields.angle) fatal('cycle-not-simulated', { code: code + ' P' + String(P).padStart(6, '0') })
+            st.thread = { ...st.thread, ...fields }
+          } else {
+            // Retain the legacy cycle for other dialects. Never decode their words as 0i-TF fields.
+            st.thread = { ...st.thread, repeats: Math.floor(P / 10000) % 100 || 1 }
+          }
+        }
         if (Q !== undefined) st.thread = { ...st.thread, minDepth: microns(Q) }
         if (W['R'] !== undefined) st.thread = { ...st.thread, finish: W['R'] }
         return null
@@ -1466,7 +1495,11 @@ export function simulate(input: SimulationInput): SimulationResult {
       const first = Q !== undefined ? microns(Q) : 0
       if (!(height > 0) || !(first > 0)) fatal('cycle-depth-invalid', { code })
       const t = target()
-      runSteps(threadPasses(here(), { x: t.pos.X / xDia, z: t.pos.Z }, { ...st.thread, height, firstDepth: first, taper: W['R'] ?? 0 }))
+      if (control.id === 'fanuc-0i-tf-system-b' && st.thread.angle === undefined) fatal('cycle-not-simulated', { code: code + ' P' })
+      runSteps(threadPasses(here(), { x: t.pos.X / xDia, z: t.pos.Z }, { ...st.thread, height, firstDepth: first, taper: W['R'] ?? 0 }), {
+        angle: st.thread.angle,
+        chamfer: st.thread.chamfer
+      })
       return null
     }
 

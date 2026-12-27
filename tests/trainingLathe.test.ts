@@ -1,9 +1,13 @@
 import {describe,it,expect} from 'vitest'
-import { loadProject, simulate, type Vec3 } from '../src/core'
+import { FrontSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three'
+import { barGeometry } from '../src/renderer/geometry/machined'
+import { loadProject, simulate, surfaceRadius, type Vec3 } from '../src/core'
 import { alarmConfig, controlConfig, load, machineConfig, read, toolConfig } from './helpers/configs'
 import { setupFromProject, type Setup } from '../src/renderer/project'
 import { simulationInput } from '../src/renderer/simulationInput'
 import { changeProblem, checkLathe, groove, latheProfile, parseMdi, radial, sampleDiameter, setByTrial, shoulder, stockProblem, threadRows, toolProblem, trialCut } from '../src/core/training/lathe'
+import { featuresNear } from '../src/renderer/geometry/measure'
+import { traceSurface } from '../src/renderer/surfaceTrace'
 
 function fixture(id:string) {
   const project=load(loadProject(read('examples/'+id+'.cncsim'),id))
@@ -66,15 +70,77 @@ describe('L01 teaching lathe',()=>{
     expect(bad.moves.length).toBeGreaterThan(0)
     expect(bad.moves).toEqual(run().moves.slice(0,bad.moves.length))
   })
+  it('keeps O1002 crest and flank geometry on the turned envelope next to the front chamfer',()=>{
+    const axis=fixture('O1002_CICLOS_GL300')
+    const profile=axis.profile()
+    const mesh=new Mesh(barGeometry(profile,'#dedede'),new MeshBasicMaterial({side:FrontSide}))
+    try {
+      const pick=(z:number,theta:number)=>{
+        const dir=new Vector3(Math.cos(theta),0,-Math.sin(theta))
+        const eye=dir.clone().multiplyScalar(15)
+        eye.y=z
+        const hit=new Raycaster(eye,dir.negate()).intersectObject(mesh)[0]
+        if(!hit) throw Error('Thread ray missed at Z'+String(z))
+        return 15-hit.distance
+      }
+      // Regression from an actual click on a turned crest beside the leading chamfer.
+      expect(pick(-2.38,Math.atan2(-1.52,-9.72))).toBeCloseTo(10,1)
+      let peak=0
+      for(let i=0;i<24;i++) {
+        const theta=i*Math.PI/12
+        for(const z of [-0.5,-0.8,-1.1,-1.4,-1.5,-1.6,-1.9,-2.1,-2.4,-2.8,-3.1]) {
+          const outer=profile.radii[Math.round((profile.face-z)/profile.cell)] ?? 0
+          const desired=surfaceRadius(outer,profile.threads,z,theta)
+          peak=Math.max(peak,Math.abs(pick(z,theta)-desired))
+        }
+      }
+      expect(peak).toBeLessThan(0.08)
+    } finally {
+      mesh.material.dispose()
+      mesh.geometry.dispose()
+    }
+  })
   it('checks all 13 G76 strokes, groove, error depth, and a single G32 stroke',()=>{
     const axis=fixture('O1002_CICLOS_GL300')
     const result=axis.run()
     const rows=threadRows(result.moves,axis.text.split(/\r?\n/),1,-89)
     const prior=latheProfile(axis.stock,axis.zero,result.moves,result.moves.findIndex(m=>m.thread)-1)
     const recess=groove(prior,23.5)
-    // The later G76 root removes the right lip. The revolved profile no longer has two measurable sides.
-    const afterThread=groove(axis.profile(),23.5)
-    expect(afterThread).toBeNull()
+    // Helical threads live in profile.threads while keeping the Ø20 crest envelope in radii,
+    // so the relief groove right lip remains intact and measurable after G76.
+    const threaded=axis.profile()
+    const afterThread=groove(threaded,23.5)
+    expect(afterThread?.width).toBeCloseTo(3,2)
+    expect(threaded.threads).toHaveLength(1)
+    // Major diameter stays steady along the threaded length (no sawtooth jump) and shoulders are not polluted by crests
+    expect([6, 10, 11.2, 15, 20].map(d => sampleDiameter(threaded, d)?.value)).toEqual([20, 20, 20, 20, 20])
+    expect(shoulder(threaded, 10)).toBeNull()
+    expect(shoulder(threaded, 26)).toBeCloseTo(26, 1)
+    expect(shoulder(threaded, 46)).toBeCloseTo(46, 1)
+    // Measure snapping does not treat every thread crest as a feature vertex
+    const part = { moves: result.moves, index: result.moves.length - 1, stock: axis.stock, zero: axis.zero, lathe: true, ballTools: new Set<number>(), radialTools: new Set<number>() }
+    const feats = featuresNear({ part }, part, [10, 0, -10], 5)
+    const midThreadVertices = feats.vertices.filter((v) => v[2] < -3 && v[2] > -20)
+    expect(midThreadVertices).toEqual([])
+    // At Z -10 the pass from Z5 has completed 6 turns. The root lies at theta 0.
+    // At one quarter turn the V flank rises from the root by (0.25 - 1/16) * lead / tan(30°).
+    const root=16.933/2
+    const flank=root+0.1875*2.5*Math.sqrt(3)
+    for (const point of [[root,0,-10],[0,flank,-10]] as const) {
+      const hit=traceSurface(part,point)
+      expect(hit.reason).toBe('')
+      const lastMove = result.moves[hit.candidates.at(-1) ?? -1]
+      expect(lastMove?.thread).toBe(true)
+      expect(lastMove?.line).toBe(46)
+    }
+    const crest = traceSurface(part,[-10,0,-10])
+    expect(crest.reason).toBe('')
+    expect(result.moves[crest.candidates.at(-1) ?? -1]?.state.tool).toBe(2)
+    // Groove click still credits the T03 grooving cut, not the thread
+    const grooveHit = traceSurface(part, [8.5, 0, -23.5])
+    expect(grooveHit.reason).toBe('')
+    expect(result.moves[grooveHit.candidates.at(-1) ?? -1]?.thread).toBeUndefined()
+    expect(result.moves[grooveHit.candidates.at(-1) ?? -1]?.state.tool).toBe(3)
     const bad=axis.run(axis.text.replace('Q400','Q0'))
     console.warn(JSON.stringify({rows,recess,afterThread,diagnostics:bad.diagnostics}))
     expect(rows).toHaveLength(13)

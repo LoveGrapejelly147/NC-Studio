@@ -4,6 +4,7 @@ import { useI18n } from '../i18n'
 
 /** Outcome of "Check": did it run, and how far is the part from the solution's. */
 export interface ExerciseCheck {
+  review?: boolean
   finished: boolean
   alarms: number
   left: number
@@ -132,6 +133,7 @@ export const ExerciseCard = memo(function ExerciseCard({ exercise, reference, la
           </div>
           {check && (
             <ul className={`ex-result ${check.ok ? 'ok' : 'bad'}`}>
+              {check.review && <li>{l({en:'Thread model outside the comparison range. Review required.', 'zh-CN':'螺纹超出模型可比范围，请人工复核。'})}</li>}
               {check.ok && <li>{t('exercise.ok')}</li>}
               {!check.finished && <li>{t('exercise.notFinished')}</li>}
               {check.alarms > 0 && <li>{t('exercise.alarms', { count: check.alarms })}</li>}

@@ -500,7 +500,7 @@ kbd { font: 12px var(--f-mono); padding: 1px 6px; border: 1px solid var(--line);
 
 /* the alarm across the whole width, as on the control */
 .alarm-line { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; padding: 5px 12px; border: 0; background: #8e1c14; color: #fff; text-align: left; font: 13px 'Share Tech Mono', var(--f-mono); cursor: pointer; }
-.alarm-line b { padding: 0 6px; background: #ff5a4e; color: #1a0503; border-radius: 2px; animation: blink 1s steps(2, start) infinite; }
+.alarm-line b { padding: 0 6px; background: #ff5a4e; color: #1a0503; border-radius: 2px; }
 .alarm-line .code { font-weight: 700; }
 .alarm-line .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .alarm-line .where { opacity: .8; }

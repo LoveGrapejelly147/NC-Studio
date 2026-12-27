@@ -604,7 +604,7 @@ function WorkDocument({ init, cfg, active, layout, learn, onLearn, onHelp, onSta
     const d = compareParts(solution, r.moves, stock, stockZero, lathe, ballTools)
     const alarms = r.diagnostics.filter((x) => x.severity === 'alarm').length
     const tol = exercise.exercise.tolerance
-    setExerciseCheck({ ...d, finished: r.finished, alarms, ok: r.finished && !alarms && d.left <= tol && d.gouge <= tol })
+    setExerciseCheck({ ...d, finished: r.finished, alarms, ok: !d.review && r.finished && !alarms && d.left <= tol && d.gouge <= tol })
   }
   const messageCount = diagnostics.length + cfg.issues.length + collisions.length + chuckCollisions.length
   const ops = useMemo(() => (tl ? operations(tl) : []), [tl])

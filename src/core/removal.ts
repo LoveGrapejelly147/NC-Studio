@@ -2,6 +2,7 @@
 // profile on bar stock (turning), and for bars cut with live tools a model of two maps (the outer
 // radius by angle and Z, and the face height by X/Y). Moves are applied one at a time, so the view
 // can follow playback. Rapids do not remove material.
+import { sameHelix } from './helixComparison'
 import { stockSize, type Stock } from './config/project'
 import type { Move, Vec3 } from './types'
 
@@ -20,12 +21,36 @@ export interface Heightfield {
   dirty: [number, number, number, number] | null
 }
 
+/** Helical external thread cut into a turned bar; kept alongside the crest profile so 1D measurements stay clean. */
+export interface ThreadZone {
+  /** Axial bounds in part Z (zMin < zMax), clamped to the bar length. */
+  zMin: number
+  zMax: number
+  /** Root radius at zMin and zMax (differ for tapered threads). */
+  rAtZMin: number
+  rAtZMax: number
+  /** Thread lead (pitch) in mm/rev (> 0). */
+  lead: number
+  /** Included thread profile angle in degrees (e.g. 60 ISO metric, 55 Whitworth, 30/29 trapezoidal). */
+  angle: number
+  /** Helix handedness: +1 right-hand, -1 left-hand. */
+  hand: 1 | -1
+  /** Reference Z where the groove center crosses θ = 0, keeping multi-pass cuts phase-locked. */
+  phaseZ: number
+  /** Exit chamfer pullout length in mm (>= 0). */
+  pullout: number
+  /** Axial cutting direction: -1 toward chuck (-Z), +1 toward face (+Z). */
+  cutDir: 1 | -1
+}
+
 /** Radius of the bar along Z: index 0 is the face, each step `cell` mm toward the chuck. */
 export interface TurnProfile {
   face: number
   cell: number
   radius: number
   radii: Float32Array
+  /** Helical thread zones cut into the bar, independent of the 1D crest envelope `radii`. */
+  threads: ThreadZone[]
 }
 
 /** Cells per side at most: enough detail for pockets and contours, light enough to replay while playing. */
@@ -51,7 +76,7 @@ export function createProfile(s: Stock, zero: Vec3): TurnProfile {
   const cell = Math.max(1, Math.ceil(L / 120)) / 10
   const n = Math.ceil(L / cell) + 1
   const radius = diameter / 2
-  return { face: o[2], cell, radius, radii: new Float32Array(n).fill(radius) }
+  return { face: o[2], cell, radius, radii: new Float32Array(n).fill(radius), threads: [] }
 }
 
 /** Points along the move no further apart than `step`, so a tool stamp leaves no gaps. */
@@ -141,13 +166,201 @@ export function takeDirty(h: Heightfield): [number, number, number, number] | nu
   return d
 }
 
+/** Root flat width as a fraction of pitch: narrower for 60°/55° V-threads, wider for 29°/30° trapezoidal threads. */
+export function threadRootFlatFraction(angle: number): number {
+  return angle <= 35 ? 0.32 : 0.125
+}
+
+/** Root radius of a thread zone at axial position z (including taper and 45° exit pullout ramp). */
+export function threadRootAt(t: ThreadZone, z: number): number {
+  const span = t.zMax - t.zMin
+  const f = span > 1e-9 ? Math.min(1, Math.max(0, (z - t.zMin) / span)) : 0
+  let r = t.rAtZMin + (t.rAtZMax - t.rAtZMin) * f
+  if (t.pullout > 1e-6) {
+    const distFromExit = t.cutDir < 0 ? z - t.zMin : t.zMax - z
+    if (distFromExit < t.pullout) r += Math.max(0, t.pullout - distFromExit)
+  }
+  return r
+}
+
+/** Approximate teaching thread surface radius at azimuth `theta` (radians) and axial `z`, clamped by `outerR`. */
+export function threadRadiusAt(t: ThreadZone, outerR: number, theta: number, z: number): number {
+  if (z < t.zMin - 1e-6 || z > t.zMax + 1e-6) return outerR
+  const root = threadRootAt(t, z)
+  if (root >= outerR - 1e-6) return outerR
+  const phi = (z - t.phaseZ) / t.lead - t.hand * (theta / (2 * Math.PI))
+  const u = Math.abs(phi - Math.round(phi))
+  const uRoot = threadRootFlatFraction(t.angle) / 2
+  if (u <= uRoot) return root
+  const tanHalf = Math.tan(((t.angle / 2) * Math.PI) / 180)
+  return Math.min(outerR, root + ((u - uRoot) * t.lead) / tanHalf)
+}
+
+/** Radial sample at one spindle angle, using all passes that actually removed material here. */
+export function surfaceRadius(outer: number, zones: readonly ThreadZone[], z: number, theta: number): number {
+  let radius = outer
+  for (const t of zones) radius = Math.min(radius, threadRadiusAt(t, outer, theta, z))
+  return radius
+}
+
+/** Smallest radius at axial `z`, combining the outer profile and any active thread roots. */
+export function profileMinRadiusAt(p: TurnProfile, z: number): number {
+  const i = Math.min(p.radii.length - 1, Math.max(0, Math.round((p.face - z) / p.cell)))
+  let r = p.radii[i] ?? p.radius
+  for (const t of p.threads) {
+    if (z >= t.zMin - 1e-4 && z <= t.zMax + 1e-4) {
+      const root = threadRootAt(t, z)
+      if (root < r) r = root
+    }
+  }
+  return r
+}
+
+/** Records a threading feed move into `threads`, merging multi-pass strokes into the same zone. */
+function recordThreadMove(
+  threads: ThreadZone[],
+  face: number,
+  cell: number,
+  count: number,
+  m: Move,
+  outerAt: (index: number) => number
+): { changed: boolean; i0: number; i1: number } {
+  const lead = m.state.feed
+  const a = m.points[0]
+  const b = m.points[m.points.length - 1]
+  if (!a || !b || !Number.isFinite(lead) || !(lead > 1e-4)) return { changed: false, i0: 0, i1: -1 }
+  const dz = b[2] - a[2]
+  if (Math.abs(dz) <= 1e-3) return { changed: false, i0: 0, i1: -1 }
+
+  const back = face - (count - 1) * cell
+  const rawZMin = Math.min(a[2], b[2])
+  const rawZMax = Math.max(a[2], b[2])
+  const zMin = Math.max(back, rawZMin)
+  const zMax = Math.min(face, rawZMax)
+  if (zMax - zMin <= 1e-4) return { changed: false, i0: 0, i1: -1 }
+
+  const rA = Math.hypot(a[0], a[1])
+  const rB = Math.hypot(b[0], b[1])
+  const rAtZ = (z: number) => rA + ((z - a[2]) / dz) * (rB - rA)
+  const rAtZMin = Math.max(0.05, rAtZ(zMin))
+  const rAtZMax = Math.max(0.05, rAtZ(zMax))
+
+  const cutDir: 1 | -1 = dz < 0 ? -1 : 1
+  const hand: 1 | -1 = (dz < 0) !== m.state.spindleCcw ? 1 : -1
+  const angle = m.threadAngle ?? 60
+  const rawPullout = Math.max(0, (m.threadChamfer ?? 0) * lead)
+  const exitClip = cutDir < 0 ? zMin - rawZMin : rawZMax - zMax
+  const pullout = Math.max(0, rawPullout - Math.max(0, exitClip))
+  const candidate: ThreadZone = { zMin, zMax, rAtZMin, rAtZMax, lead, angle, hand, phaseZ: a[2], pullout, cutDir }
+
+  const i0 = Math.max(0, Math.floor((face - zMax) / cell))
+  const i1 = Math.min(count - 1, Math.ceil((face - zMin) / cell))
+  let engages = false
+  for (let i = i0; i <= i1; i++) {
+    const z = Math.min(zMax, Math.max(zMin, face - i * cell))
+    if (threadRootAt(candidate, z) < outerAt(i) - 1e-4) {
+      engages = true
+      break
+    }
+  }
+  if (!engages) return { changed: false, i0, i1 }
+
+  const slope = (rAtZMax - rAtZMin) / (zMax - zMin)
+  const existing = threads.find(
+    (t) =>
+      Math.abs(t.zMin - zMin) <= 1e-3 &&
+      Math.abs(t.zMax - zMax) <= 1e-3 &&
+      sameHelix(t, candidate) &&
+      Math.abs(t.angle - angle) <= 0.1 &&
+      Math.abs(t.pullout - pullout) <= 1e-3 &&
+      t.cutDir === cutDir &&
+      Math.abs((t.rAtZMax - t.rAtZMin) / Math.max(1e-6, t.zMax - t.zMin) - slope) <= 1e-3
+  )
+  if (existing) {
+    const nextMin = Math.min(existing.rAtZMin, rAtZMin)
+    const nextMax = Math.min(existing.rAtZMax, rAtZMax)
+    if (nextMin < existing.rAtZMin - 1e-6 || nextMax < existing.rAtZMax - 1e-6) {
+      existing.rAtZMin = nextMin
+      existing.rAtZMax = nextMax
+      return { changed: true, i0, i1 }
+    }
+    return { changed: false, i0, i1 }
+  }
+  threads.push(candidate)
+  return { changed: true, i0, i1 }
+}
+
+/** Trims or splits thread zones overlapped by [dirtyI0, dirtyI1] where turning/facing cut down to or below the root. */
+function pruneThreads(
+  threads: ThreadZone[],
+  face: number,
+  cell: number,
+  count: number,
+  dirtyI0: number,
+  dirtyI1: number,
+  outerAt: (index: number) => number
+): void {
+  if (!threads.length || dirtyI1 < dirtyI0) return
+  const dirtyZMax = face - dirtyI0 * cell + cell
+  const dirtyZMin = face - dirtyI1 * cell - cell
+  const kept: ThreadZone[] = []
+  for (const t of threads) {
+    if (t.zMax < dirtyZMin || t.zMin > dirtyZMax) {
+      kept.push(t)
+      continue
+    }
+    const i0 = Math.max(0, Math.ceil((face - t.zMax) / cell - 1e-6))
+    const i1 = Math.min(count - 1, Math.floor((face - t.zMin) / cell + 1e-6))
+    let runStart = -1
+    const emit = (a: number, b: number) => {
+      if (b < a) return
+      const newZMax = a === i0 ? t.zMax : Math.min(t.zMax, face - (a - 0.5) * cell)
+      const newZMin = b === i1 ? t.zMin : Math.max(t.zMin, face - (b + 0.5) * cell)
+      if (newZMax - newZMin <= 1e-4) return
+      if (a === i0 && b === i1) {
+        kept.push(t)
+        return
+      }
+      const span = Math.max(1e-9, t.zMax - t.zMin)
+      const rLinear = (z: number) => t.rAtZMin + ((z - t.zMin) / span) * (t.rAtZMax - t.rAtZMin)
+      const exitTrim = t.cutDir < 0 ? newZMin - t.zMin : t.zMax - newZMax
+      kept.push({
+        ...t,
+        zMin: newZMin,
+        zMax: newZMax,
+        rAtZMin: rLinear(newZMin),
+        rAtZMax: rLinear(newZMax),
+        pullout: Math.max(0, t.pullout - Math.max(0, exitTrim))
+      })
+    }
+    for (let i = i0; i <= i1; i++) {
+      const z = Math.min(t.zMax, Math.max(t.zMin, face - i * cell))
+      const alive = outerAt(i) > threadRootAt(t, z) + 1e-4
+      if (alive) {
+        if (runStart < 0) runStart = i
+      } else if (runStart >= 0) {
+        emit(runStart, i - 1)
+        runStart = -1
+      }
+    }
+    if (runStart >= 0) emit(runStart, i1)
+  }
+  threads.length = 0
+  threads.push(...kept)
+}
+
 /** A cut this close to the axis has faced the bar: the material in front of it is gone. */
 const FACED_TO_CENTER = 0.5
 
 /** Turning: the programmed radius becomes the bar radius where the tip passes (spindle turning, no live tool). */
 export function cutProfile(p: TurnProfile, m: Move): boolean {
   if (m.kind !== 'feed' || m.state.liveToolOn || !m.state.spindleOn) return false
+  if (m.thread) {
+    return recordThreadMove(p.threads, p.face, p.cell, p.radii.length, m, (i) => p.radii[i] ?? p.radius).changed
+  }
   let changed = false
+  let dirtyI0 = p.radii.length
+  let dirtyI1 = -1
   /** Deepest slice the move faces down to the center: nothing can be left in front of it. */
   let faced = -1
   // The programmed point is the turned surface (nose radius compensation is not drawn on lathes)
@@ -163,6 +376,8 @@ export function cutProfile(p: TurnProfile, m: Move): boolean {
       if (r >= (p.radii[j] ?? p.radius)) continue
       p.radii[j] = r
       changed = true
+      if (j < dirtyI0) dirtyI0 = j
+      if (j > dirtyI1) dirtyI1 = j
     }
     if (r <= FACED_TO_CENTER) faced = Math.max(faced, Math.min(i, p.radii.length - 1))
   }
@@ -171,7 +386,10 @@ export function cutProfile(p: TurnProfile, m: Move): boolean {
     if ((p.radii[i] ?? 0) > 0) {
       p.radii[i] = 0
       changed = true
+      if (i < dirtyI0) dirtyI0 = i
+      if (i > dirtyI1) dirtyI1 = i
     }
+  if (changed && p.threads.length) pruneThreads(p.threads, p.face, p.cell, p.radii.length, dirtyI0, dirtyI1, (i) => p.radii[i] ?? 0)
   return changed
 }
 
@@ -229,6 +447,8 @@ export interface BarModel {
   nz: number
   /** radii[row * nTheta + column]: the outer radius there. */
   radii: Float32Array
+  /** Helical thread zones cut by turning passes on this bar. */
+  threads: ThreadZone[]
   /** Rows changed since the view last read them, as [row0, row1] (null: none). */
   dirtyRows: [number, number] | null
   faceMap: Heightfield
@@ -247,10 +467,15 @@ export function createBarModel(s: Stock, zero: Vec3): BarModel {
   const fc = Math.max(0.2, (2 * radius) / MAX_CELLS)
   const n = Math.ceil((2 * radius) / fc) + 1
   const faceMap: Heightfield = { nx: n, ny: n, x0: -radius, y0: -radius, cell: fc, top: o[2], bottom: o[2] - L, heights: new Float32Array(n * n).fill(o[2]), dirty: null }
-  return { face: o[2], cell, radius, nTheta: BAR_ANGLES, nz, radii: new Float32Array(BAR_ANGLES * nz).fill(radius), dirtyRows: null, faceMap }
+  return { face: o[2], cell, radius, nTheta: BAR_ANGLES, nz, radii: new Float32Array(BAR_ANGLES * nz).fill(radius), threads: [], dirtyRows: null, faceMap }
 }
 
-export const copyBarModel = (b: BarModel): BarModel => ({ ...b, radii: b.radii.slice(), faceMap: { ...b.faceMap, heights: b.faceMap.heights.slice() } })
+export const copyBarModel = (b: BarModel): BarModel => ({
+  ...b,
+  radii: b.radii.slice(),
+  threads: b.threads.map((t) => ({ ...t })),
+  faceMap: { ...b.faceMap, heights: b.faceMap.heights.slice() }
+})
 
 /** Moves cut with a live tool (axial or radial milling and drilling on a lathe). */
 export const hasLiveCuts = (moves: readonly Move[]) => moves.some((m) => m.kind === 'feed' && m.state.liveToolOn)
@@ -277,8 +502,25 @@ export function cutBar(b: BarModel, m: Move, radial: boolean, ball = false): boo
   return radial ? radialCut(b, m) : cutHeightfield(b.faceMap, m, ball)
 }
 
+function barRowMaxRadius(b: BarModel, r: number): number {
+  let max = 0
+  const base = r * b.nTheta
+  for (let c = 0; c < b.nTheta; c++) {
+    const v = b.radii[base + c] ?? 0
+    if (v > max) max = v
+  }
+  return max
+}
+
 function turnBar(b: BarModel, m: Move): boolean {
+  if (m.thread) {
+    const res = recordThreadMove(b.threads, b.face, b.cell, b.nz, m, (r) => barRowMaxRadius(b, r))
+    if (res.changed && res.i1 >= res.i0) markRows(b, res.i0, res.i1)
+    return res.changed
+  }
   let changed = false
+  let dirtyI0 = b.nz
+  let dirtyI1 = -1
   let faced = -1
   const row = (r: number, value: number) => {
     let hit = false
@@ -289,17 +531,25 @@ function turnBar(b: BarModel, m: Move): boolean {
         hit = true
       }
     }
-    if (hit) markRows(b, r, r)
+    if (hit) {
+      markRows(b, r, r)
+      if (r < dirtyI0) dirtyI0 = r
+      if (r > dirtyI1) dirtyI1 = r
+    }
     return hit
   }
   for (const [x, y, z] of samples(m.points, b.cell)) {
     const i = Math.round((b.face - z) / b.cell)
-    if (i >= b.nz) continue
+    const other = m.grooveWidth ? Math.round((b.face - z - m.grooveWidth) / b.cell) : i
+    const begin = Math.max(0, Math.min(i, other))
+    const end = Math.min(b.nz - 1, Math.max(i, other))
+    if (begin >= b.nz) continue
     const r = Math.hypot(x, y)
-    if (i >= 0 && row(i, r)) changed = true
+    for (let j = begin; j <= end; j++) if (row(j, r)) changed = true
     if (r <= FACED_TO_CENTER) faced = Math.max(faced, Math.min(i, b.nz - 1))
   }
   for (let i = 0; i < faced; i++) if (row(i, 0)) changed = true
+  if (changed && b.threads.length) pruneThreads(b.threads, b.face, b.cell, b.nz, dirtyI0, dirtyI1, (r) => barRowMaxRadius(b, r))
   return changed
 }
 

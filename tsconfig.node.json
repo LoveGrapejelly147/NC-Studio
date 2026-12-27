@@ -23,6 +23,7 @@
     "src/renderer/lessons/tutor.ts",
     "src/renderer/traceIndex.ts",
     "src/renderer/surfaceTrace.ts",
+    "src/renderer/surfaceCuts.ts",
     "src/renderer/diagnosticAdvice.ts",
     "src/renderer/help.ts",
     "src/renderer/views.ts",
