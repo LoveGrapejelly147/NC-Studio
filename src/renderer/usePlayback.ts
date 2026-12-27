@@ -1,15 +1,28 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { SimulationResult } from '@core/index'
+import { useFrameClock } from './useFrameClock'
 import { blockEnd, buildTimeline, fractionOf, moveAt, nextStop, sameMoment, stopTimes, type Overrides, type Timeline } from './playback'
 
 interface State {
   timeline: Timeline | null
   time: number
   playing: boolean
+  /** Identifies one stretch of playback, including its last automatic stop. */
+  clock?: symbol
   isolate?: number
 }
 
 const STOPPED: State = { timeline: null, time: 0, playing: false }
+
+// React may replay a queued tick *before* an already committed hold. Pin the
+// time visible at input, but never restore a previous seek, run or document.
+function hold(s: State, displayed: State): State {
+  let time = s.time
+  if (displayed.playing && s.clock === displayed.clock && displayed.timeline && s.timeline) {
+    time = s.timeline === displayed.timeline ? displayed.time : sameMoment(displayed.timeline, s.timeline, displayed.time)
+  }
+  return { ...s, time, playing: false, clock: undefined }
+}
 
 export interface PlaybackOptions {
   /** Program seconds per real second. */
@@ -27,7 +40,7 @@ export interface PlaybackOptions {
  */
 export function usePlayback({ speed, singleBlock, optionalStop, breakpoints }: PlaybackOptions) {
   const [state, setState] = useState<State>(STOPPED)
-  const { timeline, time, playing } = state
+  const { timeline, time, playing, clock } = state
   /** RESET: at the start and not running, nothing has been executed yet. */
   const atReset = time <= 0 && !playing
   const index = timeline && !atReset ? moveAt(timeline, time) : -1
@@ -38,30 +51,23 @@ export function usePlayback({ speed, singleBlock, optionalStop, breakpoints }: P
   const ended = !playing && !!timeline?.result.end && time > 0 && time >= timeline.total
   const stops = useMemo(() => (timeline ? stopTimes(timeline, { optionalStop, breakpoints }) : []), [timeline, optionalStop, breakpoints])
 
-  useEffect(() => {
-    if (!playing) return
-    let last = 0
-    let frame = requestAnimationFrame(function tick(ts) {
-      const dt = last ? (ts - last) / 1000 : 0
-      last = ts
-      setState((s) => {
-        if (!s.playing || !s.timeline) return s
-        const total = s.timeline.total
-        const limit = s.isolate === undefined
-          ? Math.min(nextStop(stops, s.time, total), singleBlock ? blockEnd(s.timeline, s.time) : total)
-          : Math.max(s.time, (s.timeline.cumulative[s.isolate + 1] ?? total) - 1e-6)
-        const t = Math.min(limit, s.time + dt * speed)
-        return { ...s, time: t, playing: t < limit - 1e-12 }
-      })
-      frame = requestAnimationFrame(tick)
+  const advance = useCallback((dt: number) => {
+    setState((s) => {
+      if (!s.playing || !s.timeline || s.clock !== clock) return s
+      const total = s.timeline.total
+      const limit = s.isolate === undefined
+        ? Math.min(nextStop(stops, s.time, total), singleBlock ? blockEnd(s.timeline, s.time) : total)
+        : Math.max(s.time, (s.timeline.cumulative[s.isolate + 1] ?? total) - 1e-6)
+      const t = Math.min(limit, s.time + dt * speed)
+      return { ...s, time: t, playing: t < limit - 1e-12 }
     })
-    return () => cancelAnimationFrame(frame)
-  }, [playing, speed, stops, singleBlock])
+  }, [clock, speed, stops, singleBlock])
+  useFrameClock(playing, advance)
 
   /** A new run, like the control after loading a program: RESET, cursor at the top, nothing run yet. */
   const load = useCallback((result: SimulationResult, overrides: Overrides) => setState({ timeline: buildTimeline(result, overrides), time: 0, playing: false }), [])
   const clear = useCallback(() => setState(STOPPED), [])
-  const pause = useCallback(() => setState((s) => ({ ...s, playing: false })), [])
+  const pause = useCallback(() => setState((s) => hold(s, state)), [state])
   /** Overrides change the times: the same point of the program on the new timeline. */
   const retime = useCallback(
     (overrides: Overrides) =>
@@ -73,20 +79,21 @@ export function usePlayback({ speed, singleBlock, optionalStop, breakpoints }: P
     []
   )
   const runMove = useCallback((k: number) => {
+    const nextClock = Symbol()
     setState((s) => {
       if (!s.timeline?.result.moves[k]) return s
-      return { ...s, isolate: k, playing: true, time: s.timeline.cumulative[k] ?? 0 }
+      return { ...s, isolate: k, clock: nextClock, playing: true, time: s.timeline.cumulative[k] ?? 0 }
     })
   }, [])
   const seek = useCallback((t: number) => {
-    setState((s) => ({ ...s, isolate: undefined, playing: false, time: Math.max(0, Math.min(s.timeline?.total ?? 0, t)) }))
+    setState((s) => ({ ...s, isolate: undefined, clock: undefined, playing: false, time: Math.max(0, Math.min(s.timeline?.total ?? 0, t)) }))
   }, [])
   /** Shows move k just finished. A hair before its end: exactly at the end the next move would be current. */
   const seekMove = useCallback((k: number) => {
     setState((s) => {
       const end = s.timeline?.cumulative[k + 1] ?? 0
       const start = s.timeline?.cumulative[k] ?? 0
-      return { ...s, isolate: undefined, playing: false, time: Math.max(start, end - 1e-6) }
+      return { ...s, isolate: undefined, clock: undefined, playing: false, time: Math.max(start, end - 1e-6) }
     })
   }, [])
   function step(dir: -1 | 1) {
@@ -99,8 +106,12 @@ export function usePlayback({ speed, singleBlock, optionalStop, breakpoints }: P
   }
   /** Cycle start / feed hold; playing from the end starts over. */
   const togglePlay = useCallback(() => {
-    setState((s) => (s.playing ? { ...s, playing: false } : { ...s, isolate: undefined, playing: true, time: s.time >= (s.timeline?.total ?? 0) ? 0 : s.time }))
-  }, [])
+    const nextClock = Symbol()
+    setState((s) => {
+      if (s.playing || (state.playing && s.clock === state.clock)) return hold(s, state)
+      return { ...s, isolate: undefined, clock: nextClock, playing: true, time: s.time >= (s.timeline?.total ?? 0) ? 0 : s.time }
+    })
+  }, [state])
   // Clicking a line starts from its next execution (loops run the same line many times):
   // the tool goes to the start of that move, so Play runs that block first.
   // Reads the current move from the state itself, so the callback never changes and the program
@@ -112,7 +123,7 @@ export function usePlayback({ speed, singleBlock, optionalStop, breakpoints }: P
       const current = s.time <= 0 && !s.playing ? -1 : moveAt(s.timeline, s.time)
       const next = hits.find((h) => h > current) ?? hits[0] ?? 0
       // A hair past the start, so the block counts as the current one and not as RESET
-      return { ...s, isolate: undefined, playing: false, time: (s.timeline.cumulative[next] ?? 0) + 1e-6 }
+      return { ...s, isolate: undefined, clock: undefined, playing: false, time: (s.timeline.cumulative[next] ?? 0) + 1e-6 }
     })
   }, [])
 

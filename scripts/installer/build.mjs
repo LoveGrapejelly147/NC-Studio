@@ -19,7 +19,7 @@ const here = import.meta.dirname
 const project = resolve(here, '../..')
 const work = join(here, 'work')
 const input = resolve(values.input ?? join(project, 'dist/win-unpacked'))
-const output = resolve(values.output ?? join(project, 'dist/NC-Studio-0.6.1-win-x64-setup.exe'))
+const output = resolve(values.output ?? join(project, 'dist/NC-Studio-0.6.2-win-x64-setup.exe'))
 const license = join(project, 'LICENSE')
 const manifestName = 'NC-Studio-Contents.sha256'
 const uninstaller = 'Uninstall.exe'
@@ -79,13 +79,13 @@ for (const name of [manifestName, uninstaller, 'NC-Studio-GPL.txt', 'NC-Studio-A
 }
 const about = join(work, 'NC-Studio-About.txt')
 writeFileSync(about, '\uFEFF' + [
-  '数控实训室 NC Studio 0.6.1 · Windows x64',
+  '数控实训室 NC Studio 0.6.2 · Windows x64',
   '启动程序 / Start: ' + executable,
   '卸载程序 / Uninstall: ' + uninstaller,
   '请将自己的程序和工程保存在安装目录以外。卸载时保留用户新增和修改的文件。',
   'Keep your own projects outside this folder. Added and modified files are kept on uninstall.',
   '',
-  '2026-12-27 修改。V0.6.1 本地教学修订，新增外螺纹示意、逐刀回放与周向追溯。国产目标尚未锁版，禁止实机使用。',
+  '2026-12-27 修改。V0.6.2 本地候选，修订回放暂停与续播。国产目标尚未锁版，禁止实机使用。',
   'Modified version of CNC Simulator with Simplified Chinese localization and an offline installer.',
   'Upstream: CNC Simulator v0.23.0 by Ismael Figueiredo',
   'https://github.com/ismael-figueiredo/cnc-simulator/tree/0c30eca35b4b492fc6e0a3ed63b16216d58d3fe0',
