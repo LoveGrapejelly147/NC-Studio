@@ -1,29 +1,48 @@
-# NC Studio V0.6.1 · 平台验证版（本地螺纹修订）
+# NC-Studio 数控实训室 · V0.6.1
 
-O1002 提供三维外螺纹示意与逐刀回放。尺寸测量使用外径包络，示意牙型不可用于实机校验。
+在 Windows 11 上离线练习 G 代码、车削与铣削。可以逐刀回放加工过程，点击工件查找程序行，或在副本中比较控制器配置。
 
-从公开 v0.5.0 的 537230d 开发。国产目标因资料缺口尚未验收。离线使用，请先阅读[操作说明](docs/V0.6-简体中文.md)、[资料核验](docs/V0.6-资料核验.md)和[兼容矩阵](docs/V0.6-兼容矩阵.csv)。本地构建请用 PowerShell 7 执行 build-win.ps1。
+**[下载中文安装包](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/NC-Studio-0.6.1-win-x64-setup.exe)** · **[下载免安装 ZIP](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/NC-Studio-0.6.1-win-x64-zh-CN-portable.zip)** · [全部发布文件](https://github.com/LoveGrapejelly147/NC-Studio/releases/tag/v0.6.1)
 
-## 上一版公开发布记录
+[简体中文操作说明](docs/V0.6-简体中文.md) · [兼容矩阵](docs/V0.6-兼容矩阵.csv) · [资料核验](docs/V0.6-资料核验.md) · [历史版本](https://github.com/LoveGrapejelly147/NC-Studio/releases) · [反馈问题](https://github.com/LoveGrapejelly147/NC-Studio/issues)
 
-以下下载和测试结果仅适用于 V0.5.0。
+![O1002 螺纹轴的三维工件、NC 源码和第 13 刀的加工参数](docs/screenshots/o1002-pass-13.png)
 
-**在 Windows 11 上离线练习 G 代码、车削和铣削，追溯加工误差，复核每一项得分。**
+## 安装与升级
 
-[下载 V0.5.0](https://github.com/LoveGrapejelly147/NC-Studio/releases/tag/v0.5.0) · [使用手册](docs/V0.5-简体中文.md) · [课堂算例](docs/lessons/results.csv) · [提交问题](https://github.com/LoveGrapejelly147/NC-Studio/issues) · [GPL-3.0-or-later](LICENSE)
+| Windows 11 x64 简体中文版 | 使用方法 |
+| --- | --- |
+| [安装程序](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/NC-Studio-0.6.1-win-x64-setup.exe) | 打开向导，选择简体中文和新的可写目录。已有目录会提示另选路径。安装后打开目录中的 `数控实训室.exe`。 |
+| [免安装版](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/NC-Studio-0.6.1-win-x64-zh-CN-portable.zip) | 解压整个 ZIP，再双击 `免安装版\数控实训室.exe`。不要单独移动主程序。 |
 
-![简体中文首页，阶梯轴与板件通槽两门课程以及示例工程](docs/screenshots/home.png)
+两个 Windows 包均未签名。下载后，在文件所在目录用 PowerShell 核对 [SHA-256 清单](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/SHA256SUMS.txt)。只需执行与你所下载文件对应的一行。
 
-## 开始使用
+```powershell
+Get-FileHash -Algorithm SHA256 .\NC-Studio-0.6.1-win-x64-setup.exe
+Get-FileHash -Algorithm SHA256 .\NC-Studio-0.6.1-win-x64-zh-CN-portable.zip
+```
 
-| Windows 11 x64 | 操作 |
-|---|---|
-| [中文安装程序](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.5.0/NC-Studio-0.5.0-win-x64-setup.exe) | 运行安装向导，确认本地可写目录。已有文件夹会提示另选新路径。 |
-| [免安装 ZIP](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.5.0/NC-Studio-0.5.0-win-x64-zh-CN-portable.zip) | 完整解压后双击 `免安装版\数控实训室.exe`。 |
+从 [V0.5.0](https://github.com/LoveGrapejelly147/NC-Studio/releases/tag/v0.5.0) 升级时，先备份工程和关联的 `.nc` 文件，导出题包与答卷。安装版和免安装版默认共用当前 Windows 账户的设置、历史和恢复数据。请为新版另选目录。
 
-两个 Windows 构建均未签名。请将 `Get-FileHash` 得出的 SHA-256 与[发布清单](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.5.0/SHA256SUMS.txt)核对。软件用于仿真教学，不连接真实机床。上机前请独立审核工艺、程序、装夹和安全条件。
+## 试用 V0.6.1
 
-## 试一遍误差追溯
+### 追溯 O1002 螺纹轴
+
+1. 打开示例工程 **O1002**，在 **实训 → 螺纹刀路** 中依次选择第 1、5、13 刀。观察螺旋槽逐渐变深。示例导程为 2.5 mm，有效长度为 22 mm。
+2. 切到侧视图，分别点选牙顶、牙侧和牙底。未被螺纹刀切到的牙顶可追溯到第 18 行的 T2，牙侧和牙底可追溯到第 47 行的 T5。
+3. 对比第 12、13 刀。两刀的编程直径都是 16.933 mm，末刀没有新增去料，因此回放到第 13 刀时，牙底仍能定位到第 12 刀。
+
+![侧视图中点选牙底，追踪面板定位到第 47 行的第 12 刀](docs/screenshots/o1002-trace.png)
+
+### 比较同一段程序在不同配置中的结果
+
+在 **L01 阶梯轴** 中打开 **比较控制器**，选择 M80 List 2，检查第 4 行的 G95，再切到 List 3 对照。点击差异条目的行列号可返回源码。预览使用当前编辑内容，选择 **建立副本** 后可另存工程，原工程和成绩保留。
+
+![L01 控制器比较窗口列出当前教学配置中的指令差异和待核实项](docs/screenshots/controller-compare.png)
+
+> **仅用于离线教学。** 比较结果限于应用内的教学配置。GSK 980TDi、GSK 980MDi、HNC-808D 尚缺对应版本与选件资料，相关仿真和评分未开放。外螺纹图形用于教学演示，不能用于实际牙型公差检验。请勿用仿真结果直接驱动机床。
+
+## 课堂练习与评分
 
 打开首页的 **L01 阶梯轴**，选择“分步练习”。展开“调整教学参数”，保留题目默认的目标外径 30 mm。先试程序 X32、等效直径偏置 0，再试 X30、偏置 +2 mm。
 
@@ -36,24 +55,26 @@ O1002 提供三维外螺纹示意与逐刀回放。尺寸测量使用外径包�
 
 教学等效偏置表示直径方向的合成影响，不能直接填入实机磨损表。第二门课 **M01 板件通槽** 可在固定板料的条件下比较 G54 零点变化与下刀深度。
 
-## 教学功能和边界
+### 教师和学生
 
 - **教师**可编辑题图标注、毛坯描述、工序、刀具范围、公差、提示和评分权重。题目按版本保存，已有答卷保留当时的规则和初始快照。
 - **学生**可选择演示、分步练习或独立考核，提交后查看扣分证据、定位源行、在副本上重算并导出中文报告。
 - 随附 [L01 题包](docs/lessons/L01练习包.json) 与 [M01 题包](docs/lessons/M01练习包.json)，导入同机型课堂可生成独立副本。自动判分面向这两个标准课例的指定截面。考核隐藏提示和参考方案，不提供监考功能。
 - 规则、测量和评分在本地完成。可选讲解接口默认关闭，当前未附带或连接 Qwen 模型。
 
-## 从源码构建
+## 构建与验证
 
-推荐 Windows 11 x64、PowerShell 7、Node.js 24、npm 11 和 Git。第一次运行需要下载构建依赖。请在仓库根目录执行。
+开发环境使用 Windows 11 x64、PowerShell 7、Node.js 24、npm 11 和 Git。首次构建需要下载依赖。在仓库根目录运行以下脚本。
 
 ```powershell
 pwsh -File .\build-win.ps1
 ```
 
-脚本按锁文件准备依赖，运行类型检查、ESLint 和 Vitest，并在 `dist` 生成本地安装包。已有同名安装包时请先归档。准备好依赖后，也可用 `npm run dev` 启动开发版，或用 `npm run test:coverage` 复核测试覆盖率。
+脚本按锁文件安装依赖，执行类型检查、ESLint 和 Vitest，在 `dist` 生成 Windows 安装包。已有同名文件时请先归档。开发调试用 `npm run dev`，复核覆盖率用 `npm run test:coverage`。
 
-V0.5.0 本地验收通过 580 项自动化测试、八组车铣算例和 24 次对照重算。另测了安装向导、卸载保护和免安装版。**尚待验证**的环境包括断网且从未安装 Node.js 的独立 Windows 11 系统，以及原版和教学版在默认路径下的并存与卸载。
+V0.6.1 发布源码通过 668 项自动化测试。Windows 两种发行包合计经过 17 组桌面回归，安装程序另通过 14 项安装检查和 10 种路径场景。独立断网且未安装 Node.js 的 Windows 11 净机测试和教师试课仍待完成。
+
+[发布源码 ZIP](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/NC-Studio-0.6.1-source.zip) · [第三方许可](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/THIRD-PARTY-NOTICES.txt) · [课堂算例](docs/lessons/results.csv)
 
 ## 来源与许可
 

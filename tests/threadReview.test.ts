@@ -103,6 +103,51 @@ describe('actual mesh, including both directions',()=>{
       }
     } finally {mesh.geometry.dispose();mesh.material.dispose()}
   })
+  it('splits the end wall where the thread crosses a turned shoulder', () => {
+    const profile = build(ref)
+    const shoulder = 9.5 // midway between root (9 mm) and crest (10 mm)
+    const end = required(profile.threads[0]).zMin
+    const last = Math.round((profile.face - end) / profile.cell)
+    profile.radii.fill(shoulder, last + 1)
+    const geometry = barGeometry(profile, '#dedede')
+    try {
+      const pos = geometry.getAttribute('position')
+      const normal = geometry.getAttribute('normal')
+      const facing = new Set<number>()
+      // The spindle axis is Y in barGeometry. No end-wall triangle may straddle
+      // the radius at which the outward normal changes sign.
+      for (let k = 0; k < pos.count; k += 3) {
+        const vertices = [k, k + 1, k + 2]
+        if (!vertices.every(v => Math.abs(pos.getY(v) - end) < 1e-5)) continue
+        const offsets = vertices.map(v => Math.hypot(pos.getX(v), pos.getZ(v)) - shoulder)
+        const low = Math.min(...offsets), high = Math.max(...offsets)
+        if (high - low < 1e-5) continue
+        expect(low >= -1e-5 || high <= 1e-5).toBe(true)
+        const direction = high > 1e-5 ? -1 : 1
+        expect(vertices.every(v => normal.getY(v) === direction)).toBe(true)
+        facing.add(direction)
+      }
+      expect(facing).toEqual(new Set([-1, 1]))
+    } finally {
+      geometry.dispose()
+    }
+  })
+
+  it('closes a thread that reaches the back face of the blank', () => {
+    const profile = createProfile({ ...stock, length: 20 }, zero)
+    for (const move of ref) cutProfile(profile, move)
+    const mesh = new Mesh(barGeometry(profile, '#dedede'), new MeshBasicMaterial({ side: FrontSide }))
+    try {
+      const probe = (x: number) => new Raycaster(new Vector3(x, -21, 0), new Vector3(0, 1, 0), 0, 1.01)
+      // At the back face the same radius is inside the crest and outside the root.
+      expect(required(probe(-9.5).intersectObject(mesh)[0]).distance).toBeCloseTo(1, 5)
+      expect(probe(9.5).intersectObject(mesh)).toHaveLength(0)
+    } finally {
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+    }
+  })
+
   it('does not choose one of two overlapping cuts as a complete model',()=>{
     const shifts=stroke(2,false,3).filter(m=>m.thread)
     const multi=[...ref,...shifts]
