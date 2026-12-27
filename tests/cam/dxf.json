@@ -1,0 +1,200 @@
+[
+  {
+    "title": "基础毫米单位直线圆和圆弧",
+    "text": "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n10\n21\n0\n0\nCIRCLE\n10\n5\n20\n4\n40\n2\n0\nARC\n10\n-2\n20\n-3\n40\n5\n50\n0\n51\n90\n0\nENDSEC\n0\nEOF\n",
+    "expect": {
+      "unit": "mm",
+      "entities": [
+        {
+          "kind": "line",
+          "x1": 0,
+          "y1": 0,
+          "x2": 10,
+          "y2": 0,
+          "line": 15
+        },
+        {
+          "kind": "circle",
+          "x": 5,
+          "y": 4,
+          "r": 2,
+          "line": 25
+        },
+        {
+          "kind": "arc",
+          "x": -2,
+          "y": -3,
+          "r": 5,
+          "start": 0,
+          "end": 90,
+          "line": 33
+        }
+      ]
+    }
+  },
+  {
+    "title": "回车换行与英寸单位",
+    "text": "0\r\nSECTION\r\n2\r\nHEADER\r\n9\r\n$INSUNITS\r\n70\r\n1\r\n0\r\nENDSEC\r\n0\r\nSECTION\r\n2\r\nENTITIES\r\n0\r\nLINE\r\n10\r\n1.5\r\n20\r\n2.5\r\n11\r\n3\r\n21\r\n4\r\n0\r\nENDSEC\r\n0\r\nEOF\r\n",
+    "expect": {
+      "unit": "inch",
+      "entities": [
+        {
+          "kind": "line",
+          "x1": 1.5,
+          "y1": 2.5,
+          "x2": 3,
+          "y2": 4,
+          "line": 15
+        }
+      ]
+    }
+  },
+  {
+    "title": "字节顺序标记与未知单位零",
+    "text": "\uFEFF0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n0\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n10\n4\n20\n2\n40\n1.5\n0\nENDSEC\n0\nEOF\n",
+    "expect": {
+      "unit": null,
+      "entities": [
+        {
+          "kind": "circle",
+          "x": 4,
+          "y": 2,
+          "r": 1.5,
+          "line": 15
+        }
+      ]
+    }
+  },
+  {
+    "title": "缺省未知单位与科学计数法负坐标",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n-1.5e2\n20\n2.5E-1\n11\n0\n21\n-3.0e0\n0\nENDSEC\n0\nEOF\n",
+    "expect": {
+      "unit": null,
+      "entities": [
+        {
+          "kind": "line",
+          "x1": -150,
+          "y1": 0.25,
+          "x2": 0,
+          "y2": -3,
+          "line": 11
+        }
+      ]
+    }
+  },
+  {
+    "title": "圆弧跨越零度角",
+    "text": "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nARC\n10\n0\n20\n0\n40\n10\n50\n350\n51\n10\n0\nENDSEC\n0\nEOF\n",
+    "expect": {
+      "unit": "mm",
+      "entities": [
+        {
+          "kind": "arc",
+          "x": 0,
+          "y": 0,
+          "r": 10,
+          "start": 350,
+          "end": 10,
+          "line": 15
+        }
+      ]
+    }
+  },
+  {
+    "title": "额外头部和图层元数据",
+    "text": "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n5\n21\n5\n0\nENDSEC\n0\nEOF\n",
+    "expect": {
+      "unit": "mm",
+      "entities": [
+        {
+          "kind": "line",
+          "x1": 0,
+          "y1": 0,
+          "x2": 5,
+          "y2": 5,
+          "line": 19
+        }
+      ]
+    }
+  },
+  {
+    "title": "缺少实体段结束标记",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n10\n0\n20\n0\n40\n1\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "缺少文件结束标记",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n1\n21\n1\n0\nENDSEC\n",
+    "expect": null
+  },
+  {
+    "title": "尾部组码缺少值",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n1\n21\n1\n0\nENDSEC\n0\n",
+    "expect": null
+  },
+  {
+    "title": "缺少实体段",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "直线重复必填组码",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n10\n5\n11\n10\n21\n0\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "直线缺少必填组码",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n10\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "零长度直线",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n2\n20\n3\n11\n2\n21\n3\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "起止角相同圆弧",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nARC\n10\n0\n20\n0\n40\n5\n50\n90\n51\n90\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "圆半径为零",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n10\n0\n20\n0\n40\n0\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "圆弧半径为负",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nARC\n10\n0\n20\n0\n40\n-2\n50\n0\n51\n90\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "坐标值不是数字",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n10\nabc\n20\n0\n11\n1\n21\n0\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "半径数字格式非法",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n10\n0\n20\n0\n40\n1.2.3\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "直线起点竖向坐标非零",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n30\n1\n11\n1\n21\n0\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "圆挤出方向错误",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n10\n0\n20\n0\n40\n2\n210\n1\n220\n0\n230\n0\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "不支持的轮廓单位",
+    "text": "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n10\n0\n20\n0\n40\n1\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  },
+  {
+    "title": "不支持的实体类型",
+    "text": "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nTEXT\n10\n0\n20\n0\n40\n1\n1\nhello\n0\nENDSEC\n0\nEOF\n",
+    "expect": null
+  }
+]

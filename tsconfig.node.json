@@ -29,6 +29,8 @@
     "src/renderer/views.ts",
     "src/renderer/editing.ts",
     "src/renderer/geometry/**/*",
+    "src/renderer/cam/bounds.ts",
+    "src/renderer/cam/dxf.ts",
     "src/renderer/collisions.ts",
     "src/renderer/documentStart.ts",
     "src/renderer/compat/preflight.ts",

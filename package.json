@@ -1,7 +1,7 @@
 {
   "name": "nc-studio-training",
   "productName": "数控实训室",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "private": true,
   "description": "数控实训室 · 离线车削与铣削教学仿真",
   "main": "./out/main/main.js",

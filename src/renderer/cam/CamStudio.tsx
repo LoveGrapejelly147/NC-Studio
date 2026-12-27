@@ -1,0 +1,201 @@
+import { useEffect, useRef, useState } from 'react'
+import type { DocInit } from '../documentStart'
+import { usePlatform } from '../platform'
+import { download } from '../platform/dom'
+import { Drawing,fmt } from './Drawing'
+import { defaults,example,importModel,type Model,type Part,type Setup } from './model'
+import { post,teachingJob } from './post'
+import { preflight,reread,type Preview,type Review } from './verify'
+import './cam.css'
+
+const explain=(e:unknown)=>e instanceof Error?e.message:'操作未完成，请核对文件。'
+function Metrics({plan,review}:{plan:Preview;review:Review|null}) {
+  const {target,calculated}=plan
+  const mill=target.part==='M01'
+  const actual=review?.actual
+  return <>
+    <table className="cam-results"><thead><tr><th>尺寸 · mm</th><th>目标</th><th>计划去料</th><th>文件回读</th></tr></thead>
+      <tbody>{(['size','span'] as const).map((k,i)=><tr key={k}>
+        <td>{(mill?['槽深','槽宽']:['直径','肩位'])[i]}</td><td>{fmt(target[k])}</td>
+        <td>{fmt(calculated[k])}</td><td>{actual?fmt(actual[k]):'—'}</td></tr>)}</tbody>
+    </table>
+    <p>采样间距 {fmt(calculated.resolution)} mm · {mill?'槽宽取 Y0 截面，槽深另查 9 点':'直径取距右端 12.5 mm 截面'}</p>
+    {review&&<section className={review.consistent?'cam-match':'cam-diff'} data-testid="cam-result">
+      <b>{review.consistent?'文件与教学计划一致':'回读发现差异'}</b> · {review.name}
+      <div>{review.actual.issue||'本次扫描未检出干涉'} · {review.matches?'测点在容差内':'检查去料或干涉'}</div>
+      {review.changes.map(c=><div key={c.line}><b>L{c.line} · {c.operation}</b> {c.before} → {c.after}</div>)}
+      {!review.consistent&&!review.changes.length&&<div>文件字节摘要变化，请核对换行及编码。</div>}
+      <div>SHA-256 {review.hash.slice(0,16)}…</div>
+    </section>}
+  </>
+}
+
+export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
+  const modal=useRef<HTMLDialogElement>(null)
+  const pick=useRef<HTMLInputElement>(null),read=useRef<HTMLInputElement>(null)
+  const platform=usePlatform()
+  const [model,setModel]=useState<Model|null>(null)
+  const [setup,setSetup]=useState(()=>defaults('M01'))
+  const [rev,setRev]=useState(0)
+  const [plan,setPlan]=useState<Preview|null>(null)
+  const [saved,setSaved]=useState('')
+  const [review,setReview]=useState<Review|null>(null)
+  const [notice,say]=useState('')
+  const [failure,fail]=useState('')
+  const [busy,setBusy]=useState(false)
+  const code=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    const pane=code.current
+    if(!pane)return
+    const changed=pane.querySelector('.changed')
+    if(changed)changed.scrollIntoView({block:'center',inline:'nearest'})
+    else pane.scrollTo(0,0)
+  },[plan,review])
+  const mill=setup.part==='M01'
+  const unit=model?.unit
+  const title=mill?'中心通槽':'阶梯轴'
+  function change(next:Setup) {
+    setSetup(next)
+    setRev(v=>v+1)
+    setPlan(null)
+    setSaved('')
+    setReview(null)
+    fail('')
+    say(plan?'原刀路已失效，请重新生成。':'')
+  }
+  function choose(part:Part) {
+    change(defaults(part))
+    setModel(example(part))
+  }
+  async function run(task:()=>Promise<void>) {
+    setBusy(true)
+    fail('')
+    say('')
+    try{await task()}catch(e){fail(explain(e))}finally{setBusy(false)}
+  }
+  function load(file:File) {
+    change(defaults(setup.part))
+    setModel(null)
+    void run(async()=>{
+      setModel(await importModel(file))
+      say('已读取，确认单位后继续。')
+    })
+  }
+  function generate() {
+    if(!model)return
+    setReview(null)
+    setSaved('')
+    setPlan(null)
+    void run(async()=>{
+      const next=await preflight(post(model,setup,rev))
+      setPlan(next)
+      say('已从初始毛坯模拟，导出后请重选磁盘文件验证。')
+    })
+  }
+  function save() {
+    if(!plan)return
+    void run(async()=>{
+      const name=plan.target.part+'-CAM-'+String(plan.revision)+'.nc'
+      let out
+      try{out=await platform.saveProgram({name,path:'',text:plan.text,createNew:true},true)}
+      catch{throw Error('导出未完成，请选取可写位置和全新的 NC 文件名。')}
+      if(!out){say('已取消导出。');return}
+      setSaved(out.name)
+      setReview(null)
+      say('请重新选择已保存的 '+out.name+'。')
+    })
+  }
+  function verify(file:File) {
+    if(!plan||!saved)return
+    setReview(null)
+    void run(async()=>{setReview(await reread(plan,file))})
+  }
+  function report() {
+    if(!plan||!review)return
+    void run(async()=>{
+      const data=JSON.stringify({scope:'NC-Studio 离线教学仿真，禁止实机使用',plan,exported:saved,review},null,2)
+      if(window.api){
+        const ok=await window.api.exportLesson('report',data)
+        say(ok?'已导出工序、摘要与独立回读记录。':'已取消导出。')
+      }else download('CAM-'+setup.part+'.txt',data,'text/plain')
+    })
+  }
+  function open() {
+    if(!review||!plan)return
+    const {ex}=teachingJob(plan.target.part)
+    modal.current?.close()
+    onOpen({kind:'project',program:{name:'CAM-'+review.name,path:'',text:review.text},
+      project:structuredClone(ex.project),projectPath:'',copy:{source:review.name,projectSource:ex.id}})
+  }
+  const numeric=(key:'zeroX'|'zeroY'|'depth',label:string)=><label>{label}
+    <input type="number" step="0.001" value={Number.isFinite(setup[key])?setup[key]:''}
+      onChange={e=>change({...setup,[key]:e.target.valueAsNumber})}/></label>
+  return <>
+    <button className="btn tiny cam-launch" onClick={()=>{
+      if(!model&&!failure)choose('M01')
+      modal.current?.showModal()
+    }}>CAD / CAM</button>
+    <dialog className="cam" ref={modal} aria-label="CAD / CAM 教学工坊" onCancel={e=>{if(busy)e.preventDefault()}}>
+      <div className="cam-head"><strong>CAD / CAM 教学工坊</strong><span>V0.7 预览 · 仅限离线教学，禁止实机使用</span>
+        <button className="btn" disabled={busy} onClick={()=>modal.current?.close()}>返回工作台</button></div>
+      <fieldset disabled={busy} className="cam-body">
+        <div className="cam-bar">
+          <b>01 选择模型</b>
+          <button className="btn" onClick={()=>pick.current?.click()}>导入 DXF / STL / STEP</button>
+          <input hidden ref={pick} data-testid="cam-import" type="file" accept=".dxf,.stl,.stp,.step" onChange={e=>{
+            const file=e.target.files?.[0];e.target.value='';if(file)load(file)
+          }}/>
+          <button className="btn" onClick={()=>choose('M01')}>M01 通槽样图</button>
+          <button className="btn" onClick={()=>choose('L01')}>L01 阶梯轴样图</button>
+          <span>装夹版本 {rev}</span>
+        </div>
+        <div className="cam-grid">
+          <div className="cam-inputs">
+            <b>02 装夹与工艺</b>
+            <label>原图单位<select aria-label="原图单位" value={setup.unit??''} onChange={e=>change({...setup,unit:e.target.value==='mm'?'mm':e.target.value==='inch'?'inch':null})}>
+              <option value="">{unit?'图纸标注 '+unit+'，请确认':'未确认'}</option><option value="mm">毫米 · mm</option><option value="inch">英寸 · in</option>
+            </select></label>
+            {model?.kind==='mesh'?<p>{model.faces.length?'点击网格或下拉选择面。STEP 保留实体和面的编号。':'STL 未指定单位，请根据图纸确认。'} 旋转视图检查尺寸。当前刀路从 DXF 加工线生成。</p>:<>
+            <label>教学模板<select aria-label="教学模板" value={setup.part} onChange={e=>change({...setup,part:e.target.value==='M01'?'M01':'L01'})}>
+              <option value="M01">M01 · 中心通槽</option><option value="L01">L01 · 阶梯轴</option>
+            </select></label>
+            <p>{mill?'平口钳 80 × 60 × 20 mm 板料，G54 顶面中心。两条平行槽边贯通 Y±30。':'卡盘 Ø40 × 80 mm 棒料，夹持 15 mm。G54 右端中心。三段上母线，横轴 Z、纵轴半径。'}</p>
+            <div className="cam-pair">{numeric('zeroX','原点 '+(mill?'X':'Z')+' / mm')}{numeric('zeroY','原点 '+(mill?'Y':'R')+' / mm')}</div>
+            <label className="cam-flip"><input type="checkbox" checked={setup.mirror} onChange={e=>change({...setup,mirror:e.target.checked})}/>水平镜像</label>
+            {mill&&<div className="cam-pair">{numeric('depth','槽深 / mm')}<label>精铣刀<select aria-label="精铣刀" value={setup.tool} onChange={e=>change({...setup,tool:Number(e.target.value)})}>
+              <option value="2">T2 · Ø12</option><option value="1">T1 · Ø50</option></select></label></div>}
+            <label>后处理<select aria-label="后处理" value={setup.post} onChange={e=>change({...setup,post:e.target.value==='teaching'?'teaching':'unavailable'})}>
+              <option value="teaching">{mill?'0i-MF Romi D':'0i-TF System B'} · 教学公制</option><option value="unavailable">其他配置 · 暂无模板</option>
+            </select></label>
+            </>}
+            <button className="btn primary" disabled={!setup.unit||model?.kind!=='drawing'} onClick={generate}>生成并模拟</button>
+          </div>
+          <div className="cam-center">
+            {model?<Drawing key={model.name} model={model} setup={setup} cut={review?.actual??plan?.calculated}/>:<p>请选择模型或样图。</p>}
+            {model?.kind==='mesh'?<p>三维导入仅供几何检查，尚未启用自动加工。</p>:
+              plan?<Metrics plan={plan} review={review}/>:<p>确认单位后显示毛坯与图元的相对位置。调整装夹或更换模型会使原刀路失效。</p>}
+          </div>
+          <div className="cam-output">
+            <b>03 {model?.kind==='mesh'?'三维模型检查':title+' · '+(review?'磁盘回读':'刀路计划')}</b>
+            {plan?<><div>{mill?'T7 分层粗铣 → T2 双侧精铣':'T1 外圆粗车 → T2 外圆精车'}</div>
+              <p>{mill?'粗铣深度 '+plan.levels.join(' / ')+' mm，底余量 0.2 mm':'G71 粗车、G70 精车，共用 N10～N20 轮廓'}</p>
+              <div ref={code} className="cam-code" tabIndex={0}>{(review?.text??plan.text).split(/\r?\n/).map((line,i)=>
+                <div key={i} title={plan.sourceMap[i]?.operation} className={review?.changes.some(c=>c.line===i+1)?'changed':''}><span>{i+1}</span>{line}</div>)}</div>
+              <p>{plan.post} · {plan.precision}<br/>原始 SHA-256 {plan.hash.slice(0,16)}…</p>
+            </>:model?.kind==='mesh'?<p>已检查三角面退化、边连接和方向。未验证整个模型的自相交。</p>:<p>从图元提取{mill?'槽宽':'直径和肩位'}，再用既有教学机、刀库和毛坯模拟。无模板或刀具不匹配时停止输出。</p>}
+            <div className="cam-actions">
+              <button className="btn" disabled={!plan} onClick={save}>导出 NC</button>
+              <button className="btn" disabled={!saved} onClick={()=>read.current?.click()}>回读 NC</button>
+              <input hidden type="file" data-testid="cam-reread" ref={read} accept=".nc" onChange={e=>{
+                const file=e.target.files?.[0];e.target.value='';if(file)verify(file)
+              }}/>
+              <button className="btn" disabled={!review} onClick={report}>导出报告</button>
+              <button className="btn" disabled={!review} onClick={open}>仿真副本</button>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+      <div role="status" className={failure?'cam-note bad':'cam-note'}>{busy?'处理中…':failure||notice||(review?'显示已重新读取的文件。仿真副本会在独立工作区打开。':'当前支持平面 DXF、闭合 STL 与直边平面 STEP。请先确认单位。')}</div>
+    </dialog>
+  </>
+}

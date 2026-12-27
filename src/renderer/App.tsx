@@ -13,6 +13,7 @@ import type { SetupChoice } from './components/SetupPicker'
 import { FileIcon, StartScreen, type StartSection } from './components/StartScreen'
 import { Tour } from './components/Tour'
 import { useI18n } from './i18n'
+import { CamStudio } from './cam/CamStudio'
 import { useLibraries } from './libraries'
 import { readJson, storage, usePlatform } from './platform'
 import { defaultSetup, setupFromProject, type Setup } from './project'
@@ -306,6 +307,7 @@ export function App() {
           <button className="tab-new" title={t('tabs.new')} aria-label={t('tabs.new')} onClick={() => newTab()}>+</button>
         </nav>
         <div className="titlebar-right">
+          <CamStudio onOpen={addDoc}/>
           {/* Browser mode has no menu bar: the File menu's main actions and the language are here */}
           {!platform.desktop && (
             <span className="browser-file">

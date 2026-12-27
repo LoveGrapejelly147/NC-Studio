@@ -27,7 +27,7 @@ Function SuggestFolder
 
   StrCpy $0 "$0\"
 _sf_drive:
-  StrCpy $0 "$0NC-Studio-0.6.2"
+  StrCpy $0 "$0NC-Studio-0.7.0"
   StrCpy $3 "$0"
   System::Call 'kernel32::GetFileAttributesW(w r3) i .r4 ?e'
   Pop $5

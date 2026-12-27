@@ -6,7 +6,7 @@
 .backstage .brand-lockup img{width:56px;height:56px}
 .backstage .brand-lockup .name{font:700 27px/1.25 var(--f-ui);letter-spacing:.04em}
 .backstage .brand-lockup .tagline{color:var(--muted);font:13px/1.5 var(--f-ui);letter-spacing:.03em;margin-top:3px}
-.backstage .brand-lockup:after{content:"NC STUDIO     /     V0.6  /  验证版";margin-left:auto;letter-spacing:.13em;white-space:pre;color:var(--muted);font:600 13px var(--f-mono)}
+.backstage .brand-lockup:after{content:"NC STUDIO     /     V0.7  /  开发预览";margin-left:auto;letter-spacing:.13em;white-space:pre;color:var(--muted);font:600 13px var(--f-mono)}
 .backstage-nav {background:var(--panel);padding:16px 14px;border:1px solid var(--line);border-radius:12px;align-self:start;gap:12px}
 .backstage-nav .btn{padding:11px 14px;font-size:14px;font-weight:600;border-radius:7px}
 .backstage-nav .btn.primary,.wb-bar .lc-launch,.lc-dialog .lc-primary{background:#026d68;color:white;border:1px solid #00796e}
