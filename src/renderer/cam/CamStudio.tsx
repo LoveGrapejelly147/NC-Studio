@@ -3,7 +3,9 @@ import type { DocInit } from '../documentStart'
 import { usePlatform } from '../platform'
 import { download } from '../platform/dom'
 import { Drawing,fmt } from './Drawing'
-import { defaults,example,importModel,type Model,type Part,type Setup } from './model'
+import { Workholding,HoleEditor } from './SetupEditor'
+import { changedFields,openProcess,saveProcess,type Change } from './process'
+import { defaults,drillExample,example,importModel,type Model,type Part,type Setup } from './model'
 import { post,teachingJob } from './post'
 import { preflight,reread,type Preview,type Review } from './verify'
 import './cam.css'
@@ -15,11 +17,16 @@ function Metrics({plan,review}:{plan:Preview;review:Review|null}) {
   const actual=review?.actual
   return <>
     <table className="cam-results"><thead><tr><th>尺寸 · mm</th><th>目标</th><th>计划去料</th><th>文件回读</th></tr></thead>
-      <tbody>{(['size','span'] as const).map((k,i)=><tr key={k}>
+      <tbody>{(!mill||target.span>0)&&(['size','span'] as const).map((k,i)=><tr key={k}>
         <td>{(mill?['槽深','槽宽']:['直径','肩位'])[i]}</td><td>{fmt(target[k])}</td>
-        <td>{fmt(calculated[k])}</td><td>{actual?fmt(actual[k]):'—'}</td></tr>)}</tbody>
+        <td>{fmt(calculated[k])}</td><td>{actual?fmt(actual[k]):'—'}</td></tr>)}
+        {calculated.allowance!==null&&<tr><td>粗铣底余量</td><td>{fmt(plan.setup.fixture.allowance)}</td>
+          <td>{fmt(calculated.allowance)}</td><td>{actual?.allowance??'—'}</td></tr>}
+        {target.holes.map((h,i)=><tr key={h.id}><td>{h.id} 孔深</td><td>{h.depth}</td>
+          <td>{calculated.holes[i]?.depth}</td><td>{actual?actual.holes[i]?.depth??'越界':'—'}</td></tr>)}
+      </tbody>
     </table>
-    <p>采样间距 {fmt(calculated.resolution)} mm · {mill?'槽宽取 Y0 截面，槽深另查 9 点':'直径取距右端 12.5 mm 截面'}</p>
+    <p>采样间距 {fmt(calculated.resolution)} mm · {mill?target.span?'取板料中央截面，槽深另查 9 点':'逐孔检查孔心与孔底':'直径取距右端 12.5 mm 截面'}</p>
     {review&&<section className={review.consistent?'cam-match':'cam-diff'} data-testid="cam-result">
       <b>{review.consistent?'文件与教学计划一致':'回读发现差异'}</b> · {review.name}
       <div>{review.actual.issue||'本次扫描未检出干涉'} · {review.matches?'测点在容差内':'检查去料或干涉'}</div>
@@ -33,6 +40,9 @@ function Metrics({plan,review}:{plan:Preview;review:Review|null}) {
 export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
   const modal=useRef<HTMLDialogElement>(null)
   const pick=useRef<HTMLInputElement>(null),read=useRef<HTMLInputElement>(null)
+  const recipe=useRef<HTMLInputElement>(null)
+  const [history,setHistory]=useState<Change[]>([])
+  const [active,focus]=useState('')
   const platform=usePlatform()
   const [model,setModel]=useState<Model|null>(null)
   const [setup,setSetup]=useState(()=>defaults('M01'))
@@ -53,19 +63,53 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
   },[plan,review])
   const mill=setup.part==='M01'
   const unit=model?.unit
-  const title=mill?'中心通槽':'阶梯轴'
-  function change(next:Setup) {
+  const circles=mill&&model?.kind==='drawing'?model.entities.filter(e=>e.kind==='circle'):[]
+  const selected=active||(circles[0]?'H'+String(circles[0].line):'')
+  const title=mill?circles.length?model?.kind==='drawing'&&model.entities.length>circles.length?'通槽与钻孔':'钻孔':'中心通槽':'阶梯轴'
+  function change(next:Setup,reset=false) {
+    const fields=reset?['model']:changedFields(setup,next)
+    if(!fields.length)return
+    if(reset)focus('')
+    setHistory([...(reset?[]:history),{revision:rev+1,fields}].slice(-80))
     setSetup(next)
-    setRev(v=>v+1)
+    setRev(rev+1)
     setPlan(null)
     setSaved('')
     setReview(null)
     fail('')
-    say(plan?'原刀路已失效，请重新生成。':'')
+    say(plan?'原刀路已失效，'+(fields.length===1&&fields[0]?.startsWith('H')?'仅 '+fields[0]+' 孔深变化，':'')+'请重新生成。':'')
   }
-  function choose(part:Part) {
-    change(defaults(part))
-    setModel(example(part))
+  const edit={value:setup.fixture,update:(patch:Partial<Setup['fixture']>)=>change({...setup,fixture:{...setup.fixture,...patch}})}
+  function choose(part:Part,drills=false) {
+    change(defaults(part),true)
+    setModel(drills?drillExample():example(part))
+  }
+  function saveRecipe(){
+    if(!model)return
+    void run(async()=>{
+      const data=await saveProcess(model,setup,rev,history)
+      if(window.api){
+        let ok
+        try{ok=await window.api.exportLesson('cam',data)}
+        catch{throw Error('工程未保存。请选取新文件名并保留 .nccam。')}
+        if(!ok){say('已取消保存。');return}
+      }else download(setup.part+'.nccam',data,'application/json')
+      say('已保存工艺工程。重开后请重新生成并模拟。')
+    })
+  }
+  function openRecipe(file:File){
+    setPlan(null)
+    setReview(null)
+    setSaved('')
+    void run(async()=>{
+      const data=await openProcess(file)
+      setModel(data.model)
+      setRev(data.revision)
+      setSetup(data.setup)
+      setHistory(data.history)
+      focus('')
+      say('已恢复工艺工程。请复核加工面和参数，重新生成并模拟。')
+    })
   }
   async function run(task:()=>Promise<void>) {
     setBusy(true)
@@ -74,7 +118,7 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
     try{await task()}catch(e){fail(explain(e))}finally{setBusy(false)}
   }
   function load(file:File) {
-    change(defaults(setup.part))
+    change(defaults(setup.part),true)
     setModel(null)
     void run(async()=>{
       setModel(await importModel(file))
@@ -108,12 +152,17 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
   function verify(file:File) {
     if(!plan||!saved)return
     setReview(null)
-    void run(async()=>{setReview(await reread(plan,file))})
+    void run(async()=>{
+      const next=await reread(plan,file)
+      const id=next.changes[0]?.operation.match(/H\d+$/)?.[0]
+      if(id)focus(id)
+      setReview(next)
+    })
   }
   function report() {
     if(!plan||!review)return
     void run(async()=>{
-      const data=JSON.stringify({scope:'NC-Studio 离线教学仿真，禁止实机使用',plan,exported:saved,review},null,2)
+      const data=JSON.stringify({scope:'NC-Studio 离线教学仿真，禁止实机使用',history,plan,exported:saved,review},null,2)
       if(window.api){
         const ok=await window.api.exportLesson('report',data)
         say(ok?'已导出工序、摘要与独立回读记录。':'已取消导出。')
@@ -122,7 +171,7 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
   }
   function open() {
     if(!review||!plan)return
-    const {ex}=teachingJob(plan.target.part)
+    const {ex}=teachingJob(plan.target.part,plan.setup.fixture)
     modal.current?.close()
     onOpen({kind:'project',program:{name:'CAM-'+review.name,path:'',text:review.text},
       project:structuredClone(ex.project),projectPath:'',copy:{source:review.name,projectSource:ex.id}})
@@ -136,7 +185,7 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
       modal.current?.showModal()
     }}>CAD / CAM</button>
     <dialog className="cam" ref={modal} aria-label="CAD / CAM 教学工坊" onCancel={e=>{if(busy)e.preventDefault()}}>
-      <div className="cam-head"><strong>CAD / CAM 教学工坊</strong><span>V0.7 预览 · 仅限离线教学，禁止实机使用</span>
+      <div className="cam-head"><strong>CAD / CAM 教学工坊</strong><span>V0.7 P2 · 仅限离线教学，禁止实机使用</span>
         <button className="btn" disabled={busy} onClick={()=>modal.current?.close()}>返回工作台</button></div>
       <fieldset disabled={busy} className="cam-body">
         <div className="cam-bar">
@@ -146,23 +195,29 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
             const file=e.target.files?.[0];e.target.value='';if(file)load(file)
           }}/>
           <button className="btn" onClick={()=>choose('M01')}>M01 通槽样图</button>
+          <button className="btn" onClick={()=>choose('M01',true)}>M01 孔槽板</button>
           <button className="btn" onClick={()=>choose('L01')}>L01 阶梯轴样图</button>
+          <button className="btn" onClick={()=>recipe.current?.click()}>打开工程</button>
+          <button className="btn" disabled={model?.kind!=='drawing'} onClick={saveRecipe}>保存工程</button>
+          <input hidden type="file" data-testid="cam-recipe" accept=".nccam" ref={recipe} onChange={e=>{
+            const file=e.target.files?.[0];e.target.value='';if(file)openRecipe(file)
+          }}/>
           <span>装夹版本 {rev}</span>
         </div>
         <div className="cam-grid">
           <div className="cam-inputs">
             <b>02 装夹与工艺</b>
-            <label>原图单位<select aria-label="原图单位" value={setup.unit??''} onChange={e=>change({...setup,unit:e.target.value==='mm'?'mm':e.target.value==='inch'?'inch':null})}>
+            <label>原图单位<select aria-label="原图单位" value={setup.unit??''} onChange={e=>change({...setup,fixture:{...setup.fixture,depths:{},drill:null},unit:e.target.value==='mm'?'mm':e.target.value==='inch'?'inch':null})}>
               <option value="">{unit?'图纸标注 '+unit+'，请确认':'未确认'}</option><option value="mm">毫米 · mm</option><option value="inch">英寸 · in</option>
             </select></label>
             {model?.kind==='mesh'?<p>{model.faces.length?'点击网格或下拉选择面。STEP 保留实体和面的编号。':'STL 未指定单位，请根据图纸确认。'} 旋转视图检查尺寸。当前刀路从 DXF 加工线生成。</p>:<>
-            <label>教学模板<select aria-label="教学模板" value={setup.part} onChange={e=>change({...setup,part:e.target.value==='M01'?'M01':'L01'})}>
-              <option value="M01">M01 · 中心通槽</option><option value="L01">L01 · 阶梯轴</option>
+            <label>教学模板<select aria-label="教学模板" value={setup.part} onChange={e=>change({...defaults(e.target.value==='M01'?'M01':'L01'),unit:setup.unit})}>
+              <option value="M01">M01 · 通槽 / 钻孔</option><option value="L01">L01 · 阶梯轴</option>
             </select></label>
-            <p>{mill?'平口钳 80 × 60 × 20 mm 板料，G54 顶面中心。两条平行槽边贯通 Y±30。':'卡盘 Ø40 × 80 mm 棒料，夹持 15 mm。G54 右端中心。三段上母线，横轴 Z、纵轴半径。'}</p>
+            {mill?<Workholding {...edit}/>:<p>卡盘 Ø40 × 80 mm 棒料，夹持 15 mm。G54 右端中心。三段上母线，横轴 Z、纵轴半径。</p>}
             <div className="cam-pair">{numeric('zeroX','原点 '+(mill?'X':'Z')+' / mm')}{numeric('zeroY','原点 '+(mill?'Y':'R')+' / mm')}</div>
             <label className="cam-flip"><input type="checkbox" checked={setup.mirror} onChange={e=>change({...setup,mirror:e.target.checked})}/>水平镜像</label>
-            {mill&&<div className="cam-pair">{numeric('depth','槽深 / mm')}<label>精铣刀<select aria-label="精铣刀" value={setup.tool} onChange={e=>change({...setup,tool:Number(e.target.value)})}>
+            {mill&&title!=='钻孔'&&<div className="cam-pair">{numeric('depth','槽深 / mm')}<label>精铣刀<select aria-label="精铣刀" value={setup.tool} onChange={e=>change({...setup,tool:Number(e.target.value)})}>
               <option value="2">T2 · Ø12</option><option value="1">T1 · Ø50</option></select></label></div>}
             <label>后处理<select aria-label="后处理" value={setup.post} onChange={e=>change({...setup,post:e.target.value==='teaching'?'teaching':'unavailable'})}>
               <option value="teaching">{mill?'0i-MF Romi D':'0i-TF System B'} · 教学公制</option><option value="unavailable">其他配置 · 暂无模板</option>
@@ -171,18 +226,25 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
             <button className="btn primary" disabled={!setup.unit||model?.kind!=='drawing'} onClick={generate}>生成并模拟</button>
           </div>
           <div className="cam-center">
-            {model?<Drawing key={model.name} model={model} setup={setup} cut={review?.actual??plan?.calculated}/>:<p>请选择模型或样图。</p>}
+            {model?<Drawing key={model.name} model={model} active={selected} focus={focus} setup={setup} cut={review?.actual??plan?.calculated}/>:<p>请选择模型或样图。</p>}
+            {model&&<HoleEditor {...edit} active={selected} focus={focus} setup={setup} model={model} plan={plan} review={review}/>}
             {model?.kind==='mesh'?<p>三维导入仅供几何检查，尚未启用自动加工。</p>:
               plan?<Metrics plan={plan} review={review}/>:<p>确认单位后显示毛坯与图元的相对位置。调整装夹或更换模型会使原刀路失效。</p>}
           </div>
           <div className="cam-output">
             <b>03 {model?.kind==='mesh'?'三维模型检查':title+' · '+(review?'磁盘回读':'刀路计划')}</b>
-            {plan?<><div>{mill?'T7 分层粗铣 → T2 双侧精铣':'T1 外圆粗车 → T2 外圆精车'}</div>
-              <p>{mill?'粗铣深度 '+plan.levels.join(' / ')+' mm，底余量 0.2 mm':'G71 粗车、G70 精车，共用 N10～N20 轮廓'}</p>
+            {plan?<><div>{mill?[...(plan.levels.length?['T7 分层粗铣','T2 双侧精铣']:[]),...(plan.drills.length?['T4 钻孔']:[])].join(' → '):'T1 外圆粗车 → T2 外圆精车'}</div>
+              <p>{mill?plan.levels.length?'粗铣深度 '+plan.levels.join(' / ')+' mm，底余量 '+fmt(setup.fixture.allowance)+' mm':'按图元顺序逐孔钻削':'G71 粗车、G70 精车，共用 N10～N20 轮廓'}</p>
+              {plan.drills.length>0&&<div className="cam-tree">{plan.target.holes.map((h,i)=>
+                <button key={h.id} className="btn tiny" aria-pressed={h.id===selected} onClick={()=>{
+                  focus(h.id)
+                  const line=plan.sourceMap.find(row=>row.block==='('+h.id+')')
+                  if(line)code.current?.children[line.line-1]?.scrollIntoView({block:'nearest'})
+                }}>{h.id} · {h.depth} mm{review?' → '+String(review.actual.holes[i]?.depth??'越界'):''}</button>)}</div>}
               <div ref={code} className="cam-code" tabIndex={0}>{(review?.text??plan.text).split(/\r?\n/).map((line,i)=>
                 <div key={i} title={plan.sourceMap[i]?.operation} className={review?.changes.some(c=>c.line===i+1)?'changed':''}><span>{i+1}</span>{line}</div>)}</div>
               <p>{plan.post} · {plan.precision}<br/>原始 SHA-256 {plan.hash.slice(0,16)}…</p>
-            </>:model?.kind==='mesh'?<p>已检查三角面退化、边连接和方向。未验证整个模型的自相交。</p>:<p>从图元提取{mill?'槽宽':'直径和肩位'}，再用既有教学机、刀库和毛坯模拟。无模板或刀具不匹配时停止输出。</p>}
+            </>:model?.kind==='mesh'?<p>已检查三角面退化、边连接和方向。未验证整个模型的自相交。</p>:<p>从图元提取{mill?'开口槽和孔组':'直径和肩位'}，再用既有教学机、刀库和毛坯模拟。无模板或刀具不匹配时停止输出。</p>}
             <div className="cam-actions">
               <button className="btn" disabled={!plan} onClick={save}>导出 NC</button>
               <button className="btn" disabled={!saved} onClick={()=>read.current?.click()}>回读 NC</button>
@@ -195,7 +257,13 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
           </div>
         </div>
       </fieldset>
-      <div role="status" className={failure?'cam-note bad':'cam-note'}>{busy?'处理中…':failure||notice||(review?'显示已重新读取的文件。仿真副本会在独立工作区打开。':'当前支持平面 DXF、闭合 STL 与直边平面 STEP。请先确认单位。')}</div>
+      <div role="status" className={failure||review&&!review.consistent?'cam-note bad':'cam-note'}>
+        {busy?'处理中…':failure||<>
+          {review&&<b>{review.consistent?'文件与教学计划一致':review.changes[0]?
+            '回读发现差异 · L'+String(review.changes[0].line)+' · '+review.changes[0].operation:'回读发现差异'}</b>}
+          {notice||(review?review.actual.issue||'完整测量记录见图纸下方。':'当前支持平面 DXF、闭合 STL 与直边平面 STEP。请先确认单位。')}
+        </>}
+      </div>
     </dialog>
   </>
 }

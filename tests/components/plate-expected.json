@@ -1,0 +1,38 @@
+[
+  {
+    "line": 47,
+    "x": -25,
+    "y": -12,
+    "diameter": 8.5,
+    "depth": 6,
+    "backCornerX": 15,
+    "backCornerY": 42
+  },
+  {
+    "line": 59,
+    "x": 24,
+    "y": 10,
+    "diameter": 8.5,
+    "depth": 6,
+    "backCornerX": 64,
+    "backCornerY": 20
+  },
+  {
+    "line": 71,
+    "x": -25,
+    "y": 13,
+    "diameter": 8.5,
+    "depth": 12,
+    "backCornerX": 15,
+    "backCornerY": 17
+  },
+  {
+    "line": 83,
+    "x": 24,
+    "y": -14,
+    "diameter": 8.5,
+    "depth": 12,
+    "backCornerX": 64,
+    "backCornerY": 44
+  }
+]

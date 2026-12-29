@@ -4,10 +4,14 @@ import { parseStl } from './stl'
 import { parseStep } from './step'
 import lathe from '../../../examples/cam/L01.dxf?raw'
 import mill from '../../../examples/cam/M01.dxf?raw'
+import drill from '../../../examples/cam/M01-drill.dxf?raw'
+import {exact,frame,standard,validateFixture,type Fixture} from './fixture'
+import {depthAt,type Hole} from './holes'
 
 export type Part = 'L01' | 'M01'
 export type Unit = 'mm' | 'inch' | null
 export interface Setup {
+  fixture: Fixture
   part: Part
   unit: Unit
   zeroX: number
@@ -18,15 +22,16 @@ export interface Setup {
   post: 'teaching' | 'unavailable'
 }
 export const defaults = (part: Part): Setup => ({
-  part, unit: null, zeroX: 0, zeroY: 0, mirror: false, depth: 5, tool: 2, post: 'teaching'
+  part, fixture:standard(), unit: null, zeroX: 0, zeroY: 0, mirror: false, depth: 5, tool: 2, post: 'teaching'
 })
 
 export function drawing(name: string, text: string) {
   const {unit, entities} = parseDxf(text)
-  return {kind: 'drawing' as const, name, unit, entities, box: bounds(entities)}
+  return {kind: 'drawing' as const, name, text, unit, entities, box: bounds(entities)}
 }
 
 export const example = (part: Part) => drawing(part+'.dxf', part==='L01' ? lathe : mill)
+export const drillExample = () => drawing('M01-drill.dxf',drill)
 
 function mesh(name: string, buffer: ArrayBuffer, step:boolean) {
   const {triangles,unit,faces} = step
@@ -57,21 +62,35 @@ export function scale(unit: Unit) { return unit==='inch' ? 25.4 : 1 }
 
 export function placed(entities: Entity[], setup: Setup): Entity[] {
   const s=scale(setup.unit), flip=setup.mirror
-  const x=(v:number)=>(v*s-setup.zeroX)*(flip?-1:1)
-  const y=(v:number)=>v*s-setup.zeroY
+  const mill=setup.part==='M01'
+  const back=mill&&setup.fixture.face==='back'
+  const {cx,cy}=mill?frame(setup.fixture):{cx:0,cy:0}
+  const x=(v:number)=>(v*s-setup.zeroX)*(flip?-1:1)+cx
+  const y=(v:number)=>(v*s-setup.zeroY)*(back?-1:1)+cy
+  const angle=(v:number)=>flip?(back?180+v:180-v):back?-v:v
   return entities.map(e=>{
     if(e.kind==='line')return {...e,x1:x(e.x1),x2:x(e.x2),y1:y(e.y1),y2:y(e.y2)}
     if(e.kind==='circle')return {...e,x:x(e.x),y:y(e.y),r:s*e.r}
     return {...e,x:x(e.x),y:y(e.y),r:s*e.r,
-      start:flip?180-e.end:e.start,end:flip?180-e.start:e.end}
+      start:angle(flip!==back?e.end:e.start),end:angle(flip!==back?e.start:e.end)}
   })
 }
 
-// Precision is a property of these educational templates, not of the controller.
-function exact(value:number) {
-  const mm=Number(value.toFixed(3))
-  if(!Number.isFinite(value)||Math.abs(mm-value)>1e-8)throw Error('轮廓超出 0.001 mm 输出精度。请调整尺寸。')
-  return mm
+export function candidates(model:ReturnType<typeof drawing>,setup:Setup):Hole[] {
+  if(setup.part!=='M01')return []
+  const rings=placed(model.entities,setup).filter(e=>e.kind==='circle')
+  if(rings.length>32)throw Error('教学模板最多处理 32 个孔。')
+  if(!rings.length)return []
+  const lines=model.text.replace(/^\uFEFF/,'').split(/\r?\n/)
+  return rings.map(({x,y,r,line})=>{
+    const id='H'+String(line)
+    const source=depthAt(lines,line,scale(setup.unit))
+    const depth=setup.fixture.depths[id]
+    const diameter=exact(2*r)
+    if(!diameter)throw Error(id+' 孔径低于输出精度。')
+    return {id,line,x:exact(x),y:exact(y),diameter,
+      depth:depth!==undefined?depth:source===null?null:exact(source)}
+  })
 }
 
 export interface Target {
@@ -79,6 +98,7 @@ export interface Target {
   size: number
   span: number
   lines: number[]
+  holes: Hole[]
 }
 
 export function recognize(model:Model,setup:Setup):Target {
@@ -89,13 +109,18 @@ export function recognize(model:Model,setup:Setup):Target {
   const entities=placed(model.entities,setup)
   const box=bounds(entities)
   const turn=part==='L01'
-  const [xMin,xMax,yMin,yMax]=turn?[-80,0,0,20] as const:[-40,40,-30,30] as const
+  if(!turn)validateFixture(setup.fixture)
+  const {cx,cy,width,length}=frame(setup.fixture)
+  const [xMin,xMax,yMin,yMax]=turn?[-80,0,0,20] as const:[cx-width/2,cx+width/2,cy-length/2,cy+length/2] as const
   if(box.minX<xMin-1e-8||box.maxX>xMax+1e-8||box.minY<yMin-1e-8||box.maxY>yMax+1e-8)
     throw Error('模型超出毛坯。请核对单位、方向及原点。')
-  const lines=entities.map(e=>e.line)
-  const segments=entities.map(e=>{
+  const holes=candidates(model,setup)
+  const edges=entities.filter(e=>turn||e.kind!=='circle')
+  const lines=edges.map(e=>e.line)
+  const segments=edges.map(e=>{
     if(e.kind!=='line')throw Error('第 '+String(e.line)+' 行含圆或弧。当前模板仅接受独立直线轮廓。')
-    const [a,b,c,d]=[exact(e.x1),exact(e.y1),exact(e.x2),exact(e.y2)] as const
+    const dx=turn?0:cx,dy=turn?0:cy
+    const [a,b,c,d]=[exact(e.x1-dx),exact(e.y1-dy),exact(e.x2-dx),exact(e.y2-dy)] as const
     if(a!==c&&b!==d)throw Error('第 '+String(e.line)+' 行为斜线。请选择正交轮廓。')
     return [Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)]
   })
@@ -106,12 +131,14 @@ export function recognize(model:Model,setup:Setup):Target {
     if(segments.length!==3||!includes(-span,size/2,0,size/2)||!includes(-span,size/2,-span,20)||!includes(-80,20,-span,20))
       throw Error('需要三段相接的阶梯轴上母线。右端为 Z0，纵坐标为半径。')
     if(size<20||size>38||span<15||span>45)throw Error('本模板支持直径 20～38、台阶长度 15～45 mm。')
-    return {part,size,span,lines}
+    return {part,size,span,lines,holes}
   }
-  const half=exact(box.maxX)
-  if(segments.length!==2||!includes(-half,-30,-half,30)||!includes(half,-30,half,30))
-    throw Error('请选取关于 X0 对称、两端贯通 Y±30 的两条槽边。开口槽不可按型腔加工。')
+  if(!segments.length&&holes.length)return {part,size:0,span:0,lines,holes}
+  const half=exact(bounds(edges).maxX-cx)
+  if(segments.length!==2||!includes(-half,-length/2,-half,length/2)||!includes(half,-length/2,half,length/2))
+    throw Error('需关于板料中心对称、两端贯通 Y 边界的两条槽边。开口槽不可按型腔加工。')
   const span=exact(half*2), size=exact(setup.depth)
   if(size<1||size>8)throw Error('教学槽深范围为 1～8 mm。')
-  return {part,size,span,lines}
+  if(setup.fixture.allowance>=size)throw Error('粗铣底余量必须小于槽深。')
+  return {part,size,span,lines,holes}
 }

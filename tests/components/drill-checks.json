@@ -1,0 +1,294 @@
+{
+  "blocks": [
+    "G0 X15. Y42.",
+    "G99 G83 Z-6. R2. Q5. F220.",
+    "G80",
+    "G0 Z20.",
+    "G0 X64. Y20.",
+    "G99 G83 Z-6. R2. Q5. F220.",
+    "G80",
+    "G0 Z20.",
+    "G0 X15. Y17.",
+    "G99 G83 Z-12. R2. Q5. F220.",
+    "G80",
+    "G0 Z20.",
+    "G0 X64. Y44.",
+    "G99 G83 Z-12. R2. Q5. F220.",
+    "G80",
+    "G0 Z20."
+  ],
+  "cases": [
+    {
+      "title": "标称孔位一 左上孔 合格",
+      "x": 15,
+      "y": 42,
+      "diameter": 8.5,
+      "depth": 6,
+      "pass": true
+    },
+    {
+      "title": "标称孔位二 右下孔 合格",
+      "x": 64,
+      "y": 20,
+      "diameter": 8.5,
+      "depth": 6,
+      "pass": true
+    },
+    {
+      "title": "标称孔位三 左下孔 合格",
+      "x": 15,
+      "y": 17,
+      "diameter": 8.5,
+      "depth": 12,
+      "pass": true
+    },
+    {
+      "title": "标称孔位四 右上孔 合格",
+      "x": 64,
+      "y": 44,
+      "diameter": 8.5,
+      "depth": 12,
+      "pass": true
+    },
+    {
+      "title": "板左边间隙一毫米 合格",
+      "x": 5.25,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": true
+    },
+    {
+      "title": "板右边间隙一毫米 合格",
+      "x": 74.75,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": true
+    },
+    {
+      "title": "板下边间隙一毫米 合格",
+      "x": 15,
+      "y": 5.25,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": true
+    },
+    {
+      "title": "板上边间隙一毫米 合格",
+      "x": 64,
+      "y": 54.75,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": true
+    },
+    {
+      "title": "板左边间隙不足 拒收",
+      "x": 5.249,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": false
+    },
+    {
+      "title": "板右边间隙不足 拒收",
+      "x": 74.751,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": false
+    },
+    {
+      "title": "板下边间隙不足 拒收",
+      "x": 15,
+      "y": 5.249,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": false
+    },
+    {
+      "title": "板上边间隙不足 拒收",
+      "x": 64,
+      "y": 54.751,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": false
+    },
+    {
+      "title": "槽左边间隙一毫米 合格",
+      "x": 22.75,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": true
+    },
+    {
+      "title": "槽右边间隙一毫米 合格",
+      "x": 57.25,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": true
+    },
+    {
+      "title": "槽左边间隙不足 拒收",
+      "x": 22.751,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": false
+    },
+    {
+      "title": "槽右边间隙不足 拒收",
+      "x": 57.249,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 10,
+      "pass": false
+    },
+    {
+      "title": "深度为空 拒收",
+      "x": 15,
+      "y": 42,
+      "diameter": 8.5,
+      "depth": null,
+      "pass": false
+    },
+    {
+      "title": "小数深度六点五 合格",
+      "x": 15,
+      "y": 42,
+      "diameter": 8.5,
+      "depth": 6.5,
+      "pass": true
+    },
+    {
+      "title": "小数深度十二点三四五 合格",
+      "x": 64,
+      "y": 20,
+      "diameter": 8.5,
+      "depth": 12.345,
+      "pass": true
+    },
+    {
+      "title": "深度上限十九 合格",
+      "x": 15,
+      "y": 17,
+      "diameter": 8.5,
+      "depth": 19.0,
+      "pass": true
+    },
+    {
+      "title": "小数深度十九点零零一 拒收",
+      "x": 64,
+      "y": 44,
+      "diameter": 8.5,
+      "depth": 19.001,
+      "pass": false
+    },
+    {
+      "title": "深度为零 拒收",
+      "x": 15,
+      "y": 42,
+      "diameter": 8.5,
+      "depth": 0,
+      "pass": false
+    },
+    {
+      "title": "负小数深度 拒收",
+      "x": 64,
+      "y": 20,
+      "diameter": 8.5,
+      "depth": -6.5,
+      "pass": false
+    },
+    {
+      "title": "直径偏小 拒收",
+      "x": 15,
+      "y": 42,
+      "diameter": 8.4,
+      "depth": 6,
+      "pass": false
+    },
+    {
+      "title": "直径偏大 拒收",
+      "x": 64,
+      "y": 20,
+      "diameter": 8.6,
+      "depth": 6,
+      "pass": false
+    },
+    {
+      "title": "直径偏小千分之一 拒收",
+      "x": 15,
+      "y": 42,
+      "diameter": 8.499,
+      "depth": 6,
+      "pass": false
+    },
+    {
+      "title": "直径偏大千分之一 拒收",
+      "x": 64,
+      "y": 20,
+      "diameter": 8.501,
+      "depth": 6,
+      "pass": false
+    },
+    {
+      "title": "板外左侧孔位 拒收",
+      "x": -1,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 6,
+      "pass": false
+    },
+    {
+      "title": "板外右侧孔位 拒收",
+      "x": 81,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 6,
+      "pass": false
+    },
+    {
+      "title": "板外下侧孔位 拒收",
+      "x": 15,
+      "y": -1,
+      "diameter": 8.5,
+      "depth": 6,
+      "pass": false
+    },
+    {
+      "title": "板外上侧孔位 拒收",
+      "x": 15,
+      "y": 61,
+      "diameter": 8.5,
+      "depth": 6,
+      "pass": false
+    },
+    {
+      "title": "孔心位于槽内 拒收",
+      "x": 40,
+      "y": 30,
+      "diameter": 8.5,
+      "depth": 6,
+      "pass": false
+    },
+    {
+      "title": "横坐标精度超限 拒收",
+      "x": 15.0005,
+      "y": 42,
+      "diameter": 8.5,
+      "depth": 6,
+      "pass": false
+    },
+    {
+      "title": "深度精度超限 拒收",
+      "x": 15,
+      "y": 42,
+      "diameter": 8.5,
+      "depth": 6.0005,
+      "pass": false
+    }
+  ]
+}

@@ -85,7 +85,7 @@ writeFileSync(about, '\uFEFF' + [
   '请将自己的程序和工程保存在安装目录以外。卸载时保留用户新增和修改的文件。',
   'Keep your own projects outside this folder. Added and modified files are kept on uninstall.',
   '',
-  '2026-12-27 修改。V0.7.0 本地预览，新增 CAD/CAM 教学试验。国产目标尚未锁版，禁止实机使用。',
+  '2026-12-29 修改。V0.7.0 P2 本地预览，新增孔槽板钻孔、翻面和工艺工程。国产目标尚未锁版，禁止实机使用。',
   'Modified version of CNC Simulator with Simplified Chinese localization and an offline installer.',
   'Upstream: CNC Simulator v0.23.0 by Ismael Figueiredo',
   'https://github.com/ismael-figueiredo/cnc-simulator/tree/0c30eca35b4b492fc6e0a3ed63b16216d58d3fe0',

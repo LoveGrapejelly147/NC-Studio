@@ -16,7 +16,39 @@
 .cam-bar span { margin-left: auto; color: var(--muted); }
 .cam-grid { display: grid; grid-template-columns: 242px minmax(0,1fr) minmax(258px,25%); gap: 12px; }
 .cam-grid > div { min-width: 0; }
-.cam-inputs,.cam-output,.cam-center { display: flex; flex-direction: column; gap: 10px; }
+.cam-inputs,.cam-output,.cam-center { display: flex; flex-direction: column; gap: 7px; }
+.cam-setting summary { cursor:pointer; font-weight:600; }
+.cam-setting[open] .cam-pair { margin-top:6px; }
+.cam-setting[open] summary { margin-bottom:6px; }
+.cam-warn, .cam .cam-warn { color:var(--alarm); white-space:normal; }
+.cam-holes { border:1px solid var(--line); border-radius:6px; padding:8px 12px; }
+.cam-hole-edit label { display:flex; align-items:center; }
+.cam-hole-head,.cam-group,.cam-hole-edit,.cam-tree { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+.cam-group-list,.cam-tree { max-height:92px; overflow:auto; }
+.cam-group-list { margin:5px 0; }
+.cam-hole-head,.cam-hole-edit { justify-content:space-between; }
+.cam .cam-hole-head select { width:auto; margin:0; }
+.cam .cam-hole-edit input[type=number] { width:76px; margin:0 0 0 5px; }
+.cam-holes p { margin-top:5px; }
+.cam-group { padding:2px 0; }
+.cam-group span { min-width:95px; font-variant-numeric:tabular-nums; }
+.cam .btn.tiny { padding:3px 7px; }
+.cam .btn[aria-pressed=true] { color:#122131; background:#ffc95b; border-color:#dea626; }
+.cam-ring { cursor:pointer; }
+.cam-view polyline { pointer-events:none; }
+.cam-ring:hover { stroke:#ffd461; }
+.cam-bar { row-gap:6px; }
+.cam-output .cam-code { flex:1; min-height:145px; max-height: min(36vh,340px); }
+@media(min-width:976px){
+  .cam-inputs,.cam-output,.cam-center { max-height:max(500px,calc(94vh - 179px)); overflow:auto; }
+  .cam-inputs .primary { flex-shrink:0; }
+  .cam .cam-inputs { padding:10px 12px; gap:5px; }
+  .cam .cam-inputs select,.cam .cam-inputs input[type=number] { padding:4px; }
+  .cam .cam-view { min-height:168px; }
+  .cam .cam-caption { padding:6px 10px; }
+  .cam-drawing,.cam-holes,.cam-results { flex-shrink:0; }
+  .cam .cam-drawing { min-height:244px; }
+}
 .cam-inputs,.cam-output { padding: 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); }
 .cam b { font-size: 14px; }
 .cam p { font-size: 12.5px; margin: 0; line-height: 1.6; white-space: normal; color: var(--muted); }
@@ -48,6 +80,8 @@
 .cam-note { padding: 10px 16px; border-top: 1px solid var(--line); color: var(--muted); white-space: normal; }
 .cam-match,.cam-diff { padding: 8px 12px; overflow-wrap: anywhere; white-space: normal; border-left: 3px solid currentColor; background: var(--raised); }
 .cam-match { color: #198267; }
+.cam-note b { padding-right:12px; }
+.cam-center .cam-results td { padding-block:2px; }
 .cam-diff,.cam-note.bad { color: var(--alarm); }
 @media(max-width: 975px){
   .cam-grid { grid-template-columns: 225px minmax(0,1fr); }

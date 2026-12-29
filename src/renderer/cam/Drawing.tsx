@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
+import {frame} from './fixture'
 import {bounds} from './bounds'
 import type {Entity} from './dxf'
 import {placed,scale,type Model,type Setup} from './model'
@@ -82,47 +83,57 @@ function Mesh({model}:{model: Extract<Model,{kind:'mesh'}>}) {
     <label className="cam-rotate">旋转 <input aria-label="旋转网格" type="range" min={-180} max={180} value={angle} onChange={e=>rotate(Number(e.target.value))}/>{angle}°</label></>
 }
 
-function Draft({model,setup,cut}:{model:Extract<Model,{kind:'drawing'}>;setup:Setup;cut?:Preview['calculated']}) {
+type Selection={active:string;focus:(id:string)=>void}
+function Draft({model,setup,cut,active,focus}:{model:Extract<Model,{kind:'drawing'}>;setup:Setup;cut?:Preview['calculated']}&Selection) {
   const turn=setup.part==='L01'
   const showStock=setup.unit!==null
-  const paths=placed(model.entities,{...setup,zeroX:Number.isFinite(setup.zeroX)?setup.zeroX:0,zeroY:Number.isFinite(setup.zeroY)?setup.zeroY:0})
+  const safe=(n:number,d:number)=>Number.isFinite(n)&&Math.abs(n)<=1e6?n:d
+  const f=setup.fixture
+  const fixture={...f,width:Math.max(1,safe(f.width,80)),length:Math.max(1,safe(f.length,60))}
+  const {width,length,cx,cy}=frame(fixture)
+  const paths=placed(model.entities,{...setup,fixture,zeroX:safe(setup.zeroX,0),zeroY:safe(setup.zeroY,0)})
   const b=bounds(paths)
-  const left=turn?-80:-40,top=turn?20:30,bottom=turn?0:-30
+  const left=turn?-80:cx-width/2,top=turn?20:cy+length/2,bottom=turn?0:cy-length/2
+  const right=turn?0:cx+width/2
   const x=showStock?Math.min(b.minX,left):b.minX,y=showStock?Math.max(b.maxY,top):b.maxY
-  const w=(showStock?Math.max(b.maxX,left+80):b.maxX)-x
+  const w=(showStock?Math.max(b.maxX,right):b.maxX)-x
   const h=y-(showStock?Math.min(b.minY,bottom):b.minY)
   const step=Math.max(w,h,0.001)/35
   const view=[x-step*3,-y-step*4,w+step*6,h+step*8].join(' ')
   return <svg viewBox={view} role="img" aria-label="工件轮廓与进给刀路">
     <g transform="scale(1 -1)" fill="none">
       {showStock&&<>
-        <rect x={left} y={bottom} width={80} height={top-bottom} fill="#273b4a" stroke="#82a1b8" strokeWidth={step*0.12}/>
-        <path d={'M'+String(left-step)+' 0 H'+String(left+80+step)+' M0 '+String(bottom-step)+' V'+String(top+step)}
+        <rect x={left} y={bottom} width={right-left} height={top-bottom} fill="#273b4a" stroke="#82a1b8" strokeWidth={step*0.12}/>
+        <path d={'M'+String(left-step)+' 0 H'+String(right+step)+' M0 '+String(bottom-step)+' V'+String(top+step)}
           strokeDasharray={String(step*0.6)} stroke="#81a6b9" strokeWidth={step*0.068}/>
         <circle r={step*0.4} fill="#fff"/>
       </>}
       <g stroke="#69e0ee" strokeWidth={step*0.24}>
         {paths.map(e=>e.kind==='line'?<line key={e.line} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2}/>:
-          e.kind==='arc'?<path key={e.line} d={arc(e)}/>:<circle key={e.line} cx={e.x} cy={e.y} r={e.r}/>)}
+          e.kind==='arc'?<path key={e.line} d={arc(e)}/>:<circle key={e.line} cx={e.x} cy={e.y} r={e.r}
+            className={turn||!showStock?'':'cam-ring'} data-hole={'H'+String(e.line)}
+            fill={!turn&&active==='H'+String(e.line)?'#f6c45080':'transparent'}
+            onClick={()=>{if(!turn&&showStock)focus('H'+String(e.line))}}><title>H{e.line} · Ø{fmt(2*e.r)}</title></circle>)}
       </g>
       {cut?.feeds.map((f,i)=><polyline key={i} points={f.path.map(p=>p.join(',')).join(' ')} strokeWidth={step*0.15}
         strokeDasharray={f.tool===2?undefined:String(step*0.55)} stroke={f.tool===2?'#ffac72':'#ffdb61'}>
         <title>L{f.line} · T{f.tool} · Z{f.z}</title></polyline>)}
+      {cut?.holes.map(h=><circle key={h.line} cx={h.x} cy={h.y} r={step*0.48} fill="#fbb843" pointerEvents="none"/>)}
     </g>
     {showStock&&<g fill="#c5dbea" fontSize={step*1.5}>
-      <text x={left+80+step*1.3} y={step*0.5}>{turn?'Z':'X'}</text>
+      <text x={right+step*1.3} y={step*0.5}>{turn?'Z':'X'}</text>
       <text x={step*0.4} y={-top-step*1.5}>{turn?'R':'Y'}</text>
     </g>}
   </svg>
 }
 
-export function Drawing({model,setup,cut}:{model:Model;setup:Setup;cut?:Preview['calculated']}) {
+export function Drawing({model,setup,cut,active,focus}:{model:Model;setup:Setup;cut?:Preview['calculated']}&Selection) {
   const sizes=model.kind==='mesh'?model.min.map((n,i)=>(model.max[i]??0)-n):[model.box.maxX-model.box.minX,model.box.maxY-model.box.minY]
   return <div className="cam-drawing">
     <div className="cam-caption"><strong>{model.name}</strong>
       <span>{model.kind==='mesh'?model.faces.length?String(new Set(model.faces.map(f=>f.solid)).size)+' 个实体 · '+String(model.faces.length)+' 个面':String(model.triangles.length/9)+' 个三角面':String(model.entities.length)+' 个图元'}</span></div>
-    <div className="cam-view">{model.kind==='mesh'?<Mesh model={model}/>:<Draft model={model} setup={setup} cut={cut}/>}</div>
+    <div className="cam-view">{model.kind==='mesh'?<Mesh model={model}/>:<Draft model={model} active={active} focus={focus} setup={setup} cut={cut}/>}</div>
     <div className="cam-caption"><span>包围盒 {sizes.map(x=>fmt(x*scale(setup.unit))).join(' × ')} {setup.unit?'mm':'原图单位'}</span>
-      {model.kind==='drawing'&&<span><i>图元</i> {cut&&<><i>粗加工</i> <i>精加工</i></>}</span>}</div>
+      {model.kind==='drawing'&&<span>{setup.part==='M01'&&<>{setup.fixture.face==='back'?'背面':'正面'} · G54 {setup.fixture.datum==='center'?'中心':'左下'} · </>}<i>图元</i> {cut&&<><i>粗加工</i> <i>精加工</i></>}</span>}</div>
   </div>
 }

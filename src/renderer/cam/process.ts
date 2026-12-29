@@ -1,0 +1,66 @@
+import { z } from 'zod'
+import { fixtureSchema } from './fixture'
+import { drawing,type Model,type Setup } from './model'
+import { digest } from './verify'
+
+const revision=z.int().min(0).max(1e9)
+const offset=z.number().min(-1e6).max(1e6)
+const change=z.strictObject({revision,fields:z.array(z.string().max(64)).min(1).max(48)})
+export type Change=z.infer<typeof change>
+const content=z.strictObject({
+  format:z.literal('NC-Studio-CAM'),version:z.literal(1),
+  source:z.strictObject({name:z.string().min(1).max(255).regex(/^[^/\\:*?"<>|]+\.dxf$/i).refine(name=>Array.from(name).every(c=>c.charCodeAt(0)>=32)),
+    text:z.string().min(1).max(2*1024**2)}),
+  setup:z.strictObject({
+    part:z.enum(['M01','L01']),unit:z.enum(['mm','inch']).nullable(),
+    zeroX:offset,zeroY:offset,mirror:z.boolean(),depth:offset,
+    tool:z.union([z.literal(1),z.literal(2)]),post:z.enum(['teaching','unavailable']),
+    fixture:fixtureSchema
+  }),revision,history:z.array(change).max(80)
+})
+const envelope=z.strictObject({project:content,sha256:z.string().regex(/^[a-f0-9]{64}$/)})
+const encode=(s:string)=>new TextEncoder().encode(s)
+const hash=(body:z.infer<typeof content>)=>digest(encode(JSON.stringify(body)).buffer)
+
+export function changedFields(old:Setup,next:Setup) {
+  const changed=(a:object,b:object)=>Object.entries(b).filter(([k,v])=>JSON.stringify(Reflect.get(a,k))!==JSON.stringify(v)).map(([k])=>k)
+  const {fixture:f,...a}=old,{fixture:g,...b}=next
+  const {depths:d,...u}=f,{depths:e,...v}=g
+  const ids=Object.keys({...d,...e}).filter(k=>d[k]!==e[k])
+  return [...changed(a,b),...changed(u,v),...ids]
+}
+
+function check(project:z.infer<typeof content>) {
+  const {source,setup,history,revision}=project
+  if(encode(source.text).length>2*1024**2)throw Error('DXF 超过 2 MiB。')
+  const model=drawing(source.name,source.text)
+  const ids=new Set(model.entities.filter(e=>e.kind==='circle').map(e=>'H'+String(e.line)))
+  if(Object.keys(setup.fixture.depths).some(k=>!ids.has(k)))throw Error('工程含有无法对应到原图的孔。')
+  if(history.some((c,i)=>c.revision>revision||c.revision<=(history[i-1]?.revision??-1)))throw Error('工程的变更版本无效。')
+  return {model,setup,revision,history}
+}
+
+// Persist the recipe only. Neither NC nor an existing acceptance result is
+// trusted or restored. The digest detects accidental changes, not authorship.
+export async function saveProcess(model:Model,setup:Setup,revision:number,history:Change[]) {
+  if(model.kind!=='drawing')throw Error('工艺工程需要二维 DXF 加工线。')
+  const result=content.safeParse({format:'NC-Studio-CAM',version:1,source:{name:model.name,text:model.text},setup,revision,history})
+  if(!result.success)throw Error('请检查文件名和工艺参数是否完整。')
+  const project=result.data
+  check(project)
+  const data=JSON.stringify({project,sha256:await hash(project)})
+  if(encode(data).length>4_000_000)throw Error('工程超过 4 MB，请精简图纸。')
+  return data
+}
+
+export async function openProcess(file:File) {
+  if(!/\.nccam$/i.test(file.name)||!file.size||file.size>4_000_000)throw Error('请选择 4 MB 以内的 .nccam 工艺工程。')
+  let parsed:unknown
+  try{parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()))}
+  catch{throw Error('工艺工程损坏或编码错误。')}
+  const result=envelope.safeParse(parsed)
+  if(!result.success)throw Error('工程格式、参数或版本不支持。')
+  const {project,sha256}=result.data
+  if(await hash(project)!==sha256)throw Error('工程摘要不匹配。请核对原文件。')
+  return check(project)
+}

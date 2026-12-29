@@ -335,11 +335,11 @@ ipcMain.handle(CHANNELS.setLanguage, (_e, lang: unknown) => {
 })
 
 ipcMain.handle(CHANNELS.exportLesson, async (event, kind: unknown, data: unknown) => {
-  if ((kind !== 'lesson' && kind !== 'answer' && kind !== 'report') || typeof data!=='string' || data.length>4_000_000) throw Error('导出内容无效或超过限制。')
+  if ((kind !== 'lesson' && kind !== 'answer' && kind !== 'report' && kind !== 'cam') || typeof data!=='string' || data.length>4_000_000) throw Error('导出内容无效或超过限制。')
   const win=BrowserWindow.fromWebContents(event.sender)
   if(!win) return false
-  const suffix=kind==='report'?'txt':'json'
-  const label=kind==='report'?'实训复盘报告':kind==='lesson'?'课堂练习包':'实训答卷'
+  const suffix=kind==='cam'?'nccam':kind==='report'?'txt':'json'
+  const label=kind==='cam'?'CAM 工艺工程':kind==='report'?'实训复盘报告':kind==='lesson'?'课堂练习包':'实训答卷'
   const picked=await dialog.showSaveDialog(win,{title:'导出'+label,defaultPath:label+'.'+suffix,filters:[{name:label,extensions:[suffix]}]})
   if(picked.canceled||!picked.filePath) return false
   if(extname(picked.filePath).toLowerCase()!=='.'+suffix)throw Error('请保留指定文件扩展名。')
