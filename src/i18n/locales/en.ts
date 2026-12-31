@@ -396,6 +396,7 @@ export const en = {
   'diag.system-variable-not-simulated': 'System variable #{n} is not simulated (read as empty).',
   'diag.system-variable-write': 'Writing to #{n} is not simulated.',
   'diag.direct-corner-not-simulated': 'Direct corner "{word}" is not simulated.',
+  'diag.cam-inch-invalid': 'Unsupported inch program. Use the CAM training profile, standalone G20 and five-place inch words.',
   'diag.inch-not-converted': 'Inch mode: the drawing stays in millimeters.',
   'diag.set-origin-not-simulated': '{code} with axes (set origin) is not simulated.',
   'diag.macro-not-in-dialect': 'This control has no macro support, but the program uses it.',

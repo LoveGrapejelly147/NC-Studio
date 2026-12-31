@@ -396,6 +396,7 @@ export const es: Record<MessageKey, string> = {
   'diag.system-variable-not-simulated': 'La variable de sistema #{n} no se simula (se lee vacía).',
   'diag.system-variable-write': 'La escritura en #{n} no se simula.',
   'diag.direct-corner-not-simulated': 'La esquina directa "{word}" no se simula.',
+  'diag.cam-inch-invalid': 'Programa en pulgadas incompatible. Use el perfil didáctico CAM, G20 en un bloque separado y cinco decimales.',
   'diag.inch-not-converted': 'Modo pulgadas: el dibujo sigue en milímetros.',
   'diag.set-origin-not-simulated': '{code} con ejes (definir origen) no se simula.',
   'diag.macro-not-in-dialect': 'Este control no tiene macros, pero el programa las usa.',

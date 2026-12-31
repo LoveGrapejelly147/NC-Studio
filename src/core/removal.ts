@@ -2,6 +2,8 @@
 // profile on bar stock (turning), and for bars cut with live tools a model of two maps (the outer
 // radius by angle and Z, and the face height by X/Y). Moves are applied one at a time, so the view
 // can follow playback. Rapids do not remove material.
+import { sweepSegment } from './sweep'
+import { lowestPass } from './ramp'
 import { sameHelix } from './helixComparison'
 import { stockSize, type Stock } from './config/project'
 import type { Move, Vec3 } from './types'
@@ -105,6 +107,9 @@ export function cutHeightfield(h: Heightfield, m: Move, ball: boolean): boolean 
   let changed = false
   function lower(i: number, j: number, cut: number) {
     const k = j * h.nx + i
+    // Compare the value the Float32Array will store. A repeated cut that
+    // rounds upward must not keep flagging the same area as changed.
+    cut = Math.fround(cut)
     if (!(cut < (h.heights[k] ?? h.top))) return
     h.heights[k] = cut
     changed = true
@@ -117,25 +122,21 @@ export function cutHeightfield(h: Heightfield, m: Move, ball: boolean): boolean 
       if (j > d[3]) d[3] = j
     }
   }
-  // Exact planar sweep for a flat end mill moving along X or Y. Discrete
-  // point stamps left artificial scallops at tangent cells on straight walls.
-  const a = path[0]
-  const b = path[1]
-  if (!ball && path.length === 2 && a && b && a[2] === b[2] && (a[0] === b[0] || a[1] === b[1])) {
-    if (a[2] >= h.top) return false
-    const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0])
-    const y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1])
-    const i0 = Math.max(0, Math.floor((x0 - r - h.x0) / h.cell))
-    const i1 = Math.min(h.nx - 1, Math.ceil((x1 + r - h.x0) / h.cell))
-    const j0 = Math.max(0, Math.floor((y0 - r - h.y0) / h.cell))
-    const j1 = Math.min(h.ny - 1, Math.ceil((y1 + r - h.y0) / h.cell))
-    for (let j = j0; j <= j1; j++) {
-      const y = h.y0 + j * h.cell
-      const dy = Math.max(y0 - y, y - y1, 0)
-      for (let i = i0; i <= i1; i++) {
-        const x = h.x0 + i * h.cell
-        const dx = Math.max(x0 - x, x - x1, 0)
-        if (dx * dx + dy * dy <= r * r + 1e-9) lower(i, j, Math.max(h.bottom, a[2]))
+  // Use every linear segment of a flat tool path, including vertical
+  // plunges and sloped entries. A constant depth needs just the footprint.
+  if (!ball) {
+    for (let k = 1; k < path.length; k++) {
+      const a = path[k - 1], b = path[k]
+      if (!a || !b || Math.min(a[2], b[2]) >= h.top) continue
+      const [ax, ay, az] = a, [bx, by, bz] = b
+      if (az === bz || (ax === bx && ay === by)) {
+        const depth = Math.max(h.bottom, Math.min(az, bz))
+        sweepSegment(h, ax, ay, bx, by, r, (i, j) => lower(i, j, depth))
+      } else {
+        sweepSegment(h, ax, ay, bx, by, r, (i, j) => {
+          const z = lowestPass(h.x0 + i * h.cell, h.y0 + j * h.cell, ax, ay, az, bx, by, bz, r)
+          if (z !== null && z < h.top) lower(i, j, Math.max(h.bottom, z))
+        })
       }
     }
     return changed
@@ -151,7 +152,7 @@ export function cutHeightfield(h: Heightfield, m: Move, ball: boolean): boolean 
         const d2 = dx * dx + dy * dy
         if (d2 > r * r) continue
         // Ball end: the tip is the lowest point, the surface rises toward the edge
-        const cut = Math.max(h.bottom, ball ? z + r - Math.sqrt(r * r - d2) : z)
+        const cut = Math.max(h.bottom, z + r - Math.sqrt(r * r - d2))
         lower(i, j, cut)
       }
     }

@@ -59,9 +59,8 @@ function crosses(e:Edge,f:Edge):boolean {
   })
 }
 
-export function traceEdges(entities:Entity[],reflected:boolean):Edge[]{
-  if(entities.length>32)throw Error('自由轮廓最多 32 段。')
-  const edges=entities.map((e):Edge=>{
+export function rawEdges(entities:Entity[],reflected:boolean):Edge[]{
+  return entities.map((e):Edge=>{
     const line=e.line
     if(e.kind==='circle')throw Error('独立圆按钻孔处理，不能与刀心线混用。')
     if(e.kind==='line')return {line,a:{x:e.x1,y:e.y1},b:{x:e.x2,y:e.y2}}
@@ -76,6 +75,11 @@ export function traceEdges(entities:Entity[],reflected:boolean):Edge[]{
     if(dist(a,b)<0.01)throw Error('圆弧端点过近。')
     return {line,a,b,center,cw:reflected}
   })
+}
+
+export function traceEdges(entities:Entity[],reflected:boolean):Edge[]{
+  if(entities.length>32)throw Error('自由轮廓最多 32 段。')
+  const edges=rawEdges(entities,reflected)
   if(edges.length===1&&edges[0]?.center)return edges
   const loop=orderedLoop(edges)
   loop.forEach((edge,i)=>{
@@ -83,6 +87,19 @@ export function traceEdges(entities:Entity[],reflected:boolean):Edge[]{
       throw Error('自由轮廓自交或重叠，请检查 DXF 第 '+String(edge.line)+'、'+String(other.line)+' 行。')
   })
   return loop
+}
+
+// True distance to the original line or bounded circular arc, not a chord.
+export function edgeDistance(e:Edge,p:Point):number {
+  const c=e.center
+  if(c){
+    const a=wrap((e.cw?-1:1)*(angle(p,c)-angle(e.a,c)))
+    if(a<=sweep(e,c)+1e-10)return Math.abs(dist(p,c)-dist(e.a,c))
+    return Math.min(dist(p,e.a),dist(p,e.b))
+  }
+  const dx=e.b.x-e.a.x,dy=e.b.y-e.a.y
+  const t=((p.x-e.a.x)*dx+(p.y-e.a.y)*dy)/(dx*dx+dy*dy)
+  return dist(p,pointAt(e,Math.max(0,Math.min(1,t))))
 }
 
 const numberWord=(v:number)=>exact(v).toFixed(3)

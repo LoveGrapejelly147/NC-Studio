@@ -106,6 +106,7 @@ export const DIAGNOSTIC_CODES = [
   'system-variable-not-simulated',
   'system-variable-write',
   'direct-corner-not-simulated',
+  'cam-inch-invalid',
   'inch-not-converted',
   'set-origin-not-simulated',
   'macro-not-in-dialect',

@@ -149,7 +149,7 @@ function bodies(toolNumber: number, tools: ToolLibrary | null, short?: number) {
   return cylinders
 }
 
-export type StudyOptions = { jawRise?: number; short?: number; last?: number }
+export type StudyOptions = { jawRise?: number; short?: number; last?: number; afterFeed?: (index: number, h: Heightfield) => void }
 export type CuttingKind = '切削' | '空走' | '异常入料' | '换刀' | '停留'
 export function studyMill(job: MillJob, moves: readonly Move[], options: StudyOptions = {}) {
   const { machine, workOffsets, tools, stock } = job
@@ -205,6 +205,7 @@ export function studyMill(job: MillJob, moves: readonly Move[], options: StudyOp
       }
     }
     const cut = cutHeightfield(h,m,balls.has(tool))
+    if(m.kind==='feed')options.afterFeed?.(index,h)
     kinds.push(interference || (cut && !m.state.spindleOn) ? '异常入料' : cut ? '切削' : '空走')
   }
   return { h, kinds, hits, travel, incomplete }

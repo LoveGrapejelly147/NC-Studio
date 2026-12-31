@@ -1,3 +1,4 @@
+import {inchIssue,inchTag,metricWords} from './camInch'
 import { threadFields } from './threadFields'
 import {training} from '../../core/compat/profiles'
 // G-code interpreter. Every G/M code goes through the control's code table and becomes a function
@@ -164,6 +165,7 @@ export function simulate(input: SimulationInput): SimulationResult {
   const maxBlocks = opt.maxBlocks ?? 3_000_000
 
   const { blocks, programs, layout } = parseProgram(input.text, dialect.comment)
+  const camInches=input.text.includes(inchTag)
   // Siemens: each block read once into its parts; labels ("START:", "L230:") point to their blocks
   const siemens = dialect.macro === 'siemens'
   const siemensBlocks: SiemensBlock[] = siemens ? blocks.map((b) => readSiemensBlock(b.raw)) : []
@@ -780,6 +782,7 @@ export function simulate(input: SimulationInput): SimulationResult {
       else if (w.addr.startsWith(',')) diag('warning', 'direct-corner-not-simulated', { word: w.addr }, line)
       else W[w.addr] = v
     }
+    if(camInches)metricWords(W,gs)
     return { W, gs, ms, liveSpeedWord }
   }
 
@@ -891,7 +894,10 @@ export function simulate(input: SimulationInput): SimulationResult {
           break
         }
         case 'inch':
-          diag('warning', 'inch-not-converted', undefined, 'inch')
+          if(!camInches){
+            if(training(machine.id))fatal('cam-inch-invalid')
+            diag('warning', 'inch-not-converted', undefined, 'inch')
+          }
           break
         case 'polar-on':
           polarCmd = true
@@ -1859,6 +1865,10 @@ export function simulate(input: SimulationInput): SimulationResult {
   if (mainStart >= 0) pc = mainStart + 1
 
   try {
+    if(camInches){
+      const badLine=inchIssue(blocks,control.id,machine.id)
+      if(badLine!==null){line=badLine;fatal('cam-inch-invalid')}
+    }
     // Load checks: what the control verifies when the file comes in
     for (const issue of loadIssues(layout, blocks, format)) {
       line = issue.line

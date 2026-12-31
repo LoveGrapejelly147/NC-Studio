@@ -6,6 +6,8 @@ import lathe from '../../../examples/cam/L01.dxf?raw'
 import mill from '../../../examples/cam/M01.dxf?raw'
 import drill from '../../../examples/cam/M01-drill.dxf?raw'
 import {traceEdges} from './trace'
+import {regionsOf,plannedRings,type RingChoice,type RingCut,type Region} from './regions'
+import multi from '../../../examples/cam/M01-multi.dxf?raw'
 import {faceLevels} from './turning'
 import type {Edge} from './chain'
 import trace from '../../../examples/cam/M01-trace.dxf?raw'
@@ -17,7 +19,7 @@ import {featureCandidates,type Feature} from './features'
 
 export type Part = 'L01' | 'M01'
 export type Unit = 'mm' | 'inch' | null
-export type FeatureChoice = 'auto'|'slot'|'holes'|'face'|'contour'|'pocket'|'shaft'|'facing'|'trace'
+export type FeatureChoice = 'auto'|'slot'|'holes'|'face'|'contour'|'pocket'|'shaft'|'facing'|'trace'|'multi'|'faceShaft'
 export interface Setup {
   fixture: Fixture
   part: Part
@@ -30,9 +32,11 @@ export interface Setup {
   post: 'teaching' | 'unavailable'
   feature: FeatureChoice
   faceDepth?: number
+  output?: 'mm'|'inch'
+  contours?: RingChoice[]
 }
 export const defaults = (part: Part): Setup => ({
-  part, fixture:standard(), unit: null, zeroX: 0, zeroY: 0, mirror: false, depth: 5, tool: 2, post: 'teaching', feature: 'auto'
+  part, fixture:standard(), unit: null, output:'mm', zeroX: 0, zeroY: 0, mirror: false, depth: 5, tool: 2, post: 'teaching', feature: 'auto'
 })
 
 export function drawing(name: string, text: string) {
@@ -42,6 +46,7 @@ export function drawing(name: string, text: string) {
 
 export const example = (part: Part) => drawing(part+'.dxf', part==='L01' ? lathe : mill)
 export const drillExample = () => drawing('M01-drill.dxf',drill)
+export const multiExample = () => drawing('M01-multi.dxf',multi)
 export const traceExample = () => drawing('M01-trace.dxf',trace)
 export const planeExample = () => drawing('M01-plane.dxf',plane)
 
@@ -114,6 +119,8 @@ export interface Target {
   feature: Exclude<FeatureChoice,'auto'>
   trace?: Edge[]
   rectangle?: Rectangle
+  rings?: RingCut[]
+  faceDepth?: number
 }
 
 export type FeatureOption = {value:FeatureChoice;label:string}
@@ -132,9 +139,18 @@ function millBoundary(entities:Entity[],cx:number,cy:number):Feature {
   throw Error('未找到支持的特征。')
 }
 
-export function featureOptions(model:Model,setup:Setup):FeatureOption[] {
+export function selectableRegions(model:Model,setup:Setup):Region[]{
+  if(model.kind!=='drawing'||setup.part!=='M01'||model.entities.length<2)return []
+  try {
+    const regions=regionsOf(placed(model.entities,setup),setup.fixture,setup.mirror!==(setup.fixture.face==='back'))
+    return regions.length>1||model.entities.some(e=>e.kind==='circle')?regions:[]
+  } catch {return []}
+}
+
+export function featureOptions(model:Model,setup:Setup,regions=selectableRegions(model,setup)):FeatureOption[] {
   if(model.kind!=='drawing')return []
-  if(setup.part==='L01')return [{value:'auto',label:'自动 · 阶梯轴轮廓'},{value:'shaft',label:'车削截面'},{value:'facing',label:'车削右端面'}]
+  if(setup.part==='L01')return [{value:'auto',label:'自动 · 阶梯轴轮廓'},{value:'shaft',label:'车削截面'},{value:'facing',label:'车削右端面'},{value:'faceShaft',label:'连续 · 端面 → 外圆'}]
+  if(regions.length)return [{value:'auto',label:'请点选加工轮廓'},{value:'multi',label:'多轮廓 · 按序加工'}]
   const unknown:FeatureOption[]=[{value:'auto',label:'未识别加工特征'}]
   const free=():FeatureOption[]=>{
     if(model.entities.some(e=>e.kind==='circle'))return unknown
@@ -177,6 +193,13 @@ export function recognize(model:Model,setup:Setup):Target {
   const [xMin,xMax,yMin,yMax]=turn?[-80,0,0,20] as const:[cx-width/2,cx+width/2,cy-length/2,cy+length/2] as const
   if(box.minX<xMin-1e-8||box.maxX>xMax+1e-8||box.minY<yMin-1e-8||box.maxY>yMax+1e-8)
     throw Error('模型超出毛坯。请核对单位、方向及原点。')
+  if(!turn&&setup.feature==='multi'){
+    const regions=regionsOf(entities,setup.fixture,setup.mirror!==(setup.fixture.face==='back'))
+    const holes=candidates(model,setup)
+    if(regions.length<2&&!holes.length)throw Error('单个闭环请选择其对应的加工特征。')
+    const rings=plannedRings(regions,setup.contours??[],setup.fixture,holes)
+    return {part,feature:'multi',size:Math.max(...rings.map(r=>r.size)),span:0,lines:rings.flatMap(r=>r.lines),holes,rings}
+  }
   if(!turn&&setup.feature==='trace'){
     const trace=traceEdges(entities,setup.mirror!==(setup.fixture.face==='back'))
     if(box.minX<xMin+4-1e-8||box.maxX>xMax-4+1e-8||box.minY<yMin+4-1e-8||box.maxY>yMax-4+1e-8)
@@ -186,7 +209,9 @@ export function recognize(model:Model,setup:Setup):Target {
     return {part,feature:'trace',size,span:0,lines:trace.map(e=>e.line),holes:[],trace}
   }
   if(!turn&&setup.feature==='auto'){
-    if(featureOptions(model,setup).some(o=>o.value==='trace'))
+    const options=featureOptions(model,setup)
+    if(options.some(o=>o.value==='multi'))throw Error('请点选轮廓并确认加工顺序。')
+    if(options.some(o=>o.value==='trace'))
       throw Error('请点选轮廓，确认 DXF 为刀心轨迹。')
     // Preserve the geometric reason for rejecting an invalid arc or loop.
     if(!entities.some(e=>e.kind==='circle')&&
@@ -205,15 +230,16 @@ export function recognize(model:Model,setup:Setup):Target {
   })
   const includes=(...row:number[])=>segments.some(seg=>row.every((n,i)=>n===seg[i]))
   if(turn) {
-    if(!['auto','shaft','facing'].includes(setup.feature))throw Error('请选择车削截面或右端面。')
+    if(!['auto','shaft','facing','faceShaft'].includes(setup.feature))throw Error('请选择车削截面或右端面。')
     const size=exact(box.minY*2)
     const span=-(segments.find(s=>s[0]===s[2])?.[0]??0)
     if(segments.length!==3||!includes(-span,size/2,0,size/2)||!includes(-span,size/2,-span,20)||!includes(-80,20,-span,20))
       throw Error('需要三段相接的阶梯轴上母线。右端为 Z0，纵坐标为半径。')
     if(size<20||size>38||span<15||span>45)throw Error('本模板支持直径 20～38、台阶长度 15～45 mm。')
-    if(setup.feature==='facing'){
+    if(setup.feature==='facing'||setup.feature==='faceShaft'){
       const depth=setup.faceDepth??1
       faceLevels(depth)
+      if(setup.feature==='faceShaft')return {part,size,span,lines,holes,feature:'faceShaft',faceDepth:exact(depth)}
       return {part,size:exact(depth),span:0,lines,holes,feature:'facing'}
     }
     return {part,size,span,lines,holes,feature:'shaft'}

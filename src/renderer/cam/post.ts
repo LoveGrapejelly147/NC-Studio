@@ -1,3 +1,5 @@
+import {emitUnits} from './outputUnits'
+import {checkPair,machineBinding,profile} from '@core/compat/profiles'
 import {faceLevels} from './turning'
 import {traceBlock} from './trace'
 import { drillOps } from './operations'
@@ -17,6 +19,8 @@ export function teachingJob(part:Part,fixture?:Fixture) {
   const control=cfg.controls.find(c=>c.id===ex?.project.control)
   const [m,c]=part==='M01'?['nc-m01','fanuc-0i-mf-romi-d']:['nc-training-lathe','fanuc-0i-tf-system-b']
   if(!ex||!machine||!control||machine.id!==m||control.id!==c)throw Error('缺少匹配的教学机与控制器。')
+  const unverified=checkPair(cfg,m,c)
+  if(unverified)throw Error(unverified)
   const project=structuredClone(ex.project)
   const setup=setupFromProject(project,machine,cfg.libraries)
   if(part==='M01'&&fixture) {
@@ -78,8 +82,7 @@ function shaft(base:string,{size,span}:Target) {
   return {text:edit(head,'G01 Z-25. F0.1;','G01 Z-'+word(span)+' F0.1;'),levels:[]}
 }
 
-// Retain the L01 tool changes, spindle blocks and return moves. The right
-// end is a separate operation on a fresh blank, still referenced to Z0.
+// Both turning operations retain the original stock G54 and tool changes.
 function facing(base:string,target:Target) {
   const levels=faceLevels(target.size)
   const pass=(z:number)=>{
@@ -168,6 +171,43 @@ function millProgram(base:string,target:Target,{fixture:f,tool}:Setup,job:Return
   return {...result,text:edit(result.text,end,section.join('\n')),drills}
 }
 
+function faceAndTurn(base:string,target:Target){
+  const depth=target.faceDepth
+  if(!depth)throw Error('缺少前置端面去量。')
+  const first=facing(base,{...target,size:depth})
+  // Dimension the shoulder from the finished right face, without moving G54.
+  const second=shaft(base,{...target,span:target.span+depth})
+  const start=second.text.indexOf('T0101;')
+  const end=first.text.indexOf('M30;')
+  if(end<0||start<0)throw Error('无法定位端面与外圆工序。')
+  const text=first.text.slice(0,end)+'(SHAFT AFTER FACING);\n'+second.text.slice(start)
+  return {text:edit(text,'L01 右端面','L01 端面后车外圆'),levels:first.levels,drills:[]}
+}
+
+function multiple(base:string,target:Target,setup:Setup,job:ReturnType<typeof teachingJob>){
+  if(!target.rings?.length)throw Error('缺少选定的闭环。')
+  const levels:number[]=[],body:string[]=[]
+  let head=''
+  for(const ring of target.rings){
+    const single:Target={...ring,part:'M01',span:0,holes:[]}
+    const sub=ring.feature==='trace'?traceProgram(base,single,setup,job):
+      rectangleProgram(base,single,setup,ring.feature)
+    const start=sub.text.indexOf('(ROUGH LAYER '),end=sub.text.indexOf('\nM5\n',start)
+    if(start<0||end<0)throw Error('缺少连续铣削工序起止标记。')
+    if(!head)head=sub.text.slice(0,start).replace(/\(T7 DIA 8 - .+\)/,'(T7 DIA 8 - MULTIPLE CONTOURS)')
+    body.push('(RING '+ring.id+' '+ring.feature.toUpperCase()+')',sub.text.slice(start,end))
+    levels.push(...sub.levels)
+  }
+  const tail=['M5','G91 G28 Z0.','G49','G90']
+  const drill=target.holes.length?millProgram(base,{...target,feature:'holes',size:0,rings:undefined},setup,job):null
+  if(drill){
+    const start=drill.text.indexOf('(T4 DIA')
+    if(start<0)throw Error('缺少连续钻孔工序。')
+    tail.push(drill.text.slice(start))
+  }else tail.push('M30','%')
+  return {text:head+[...body,...tail].join('\n'),levels,drills:drill?.drills??[]}
+}
+
 export function post(model:Model,setup:Setup,revision:number) {
   if(setup.post!=='teaching')throw Error('无已核教学模板。禁止导出。')
   const target=recognize(model,setup)
@@ -177,46 +217,75 @@ export function post(model:Model,setup:Setup,revision:number) {
   const base=ex.programText.replace(/\r\n?/g,'\n')
   const kind=target.feature
   const rectangle=kind==='face'||kind==='contour'||kind==='pocket'
-  const {text,levels,drills}=kind==='facing'?{...facing(base,target),drills:[]}
+  const {text:metric,levels,drills}=kind==='faceShaft'?faceAndTurn(base,target)
+    :kind==='multi'?multiple(base,target,setup,job)
+    :kind==='facing'?{...facing(base,target),drills:[]}
     :kind==='trace'?traceProgram(base,target,setup,job)
     :rectangle
     ?{...rectangleProgram(base,target,setup,kind),drills:[]}
     :part==='M01'?millProgram(base,target,setup,job):{...shaft(base,target),drills:[]}
+  const {text,unit,conversion,precision}=emitUnits(metric,setup)
+  if(new TextEncoder().encode(text).length>65536)throw Error('程序超过 64 KiB 回读限制，请减少工序或加工层数。')
   const blocks=text.split('\n')
   const start=blocks.indexOf(part==='M01'?'T7 M6':'T0101;')
   const finish=blocks.indexOf(part==='M01'?'T2 M6':'T0202;')
-  if(((kind==='slot'||kind==='shaft'||kind==='facing')&&(start<0||finish<=start))||
-    ((rectangle||kind==='trace')&&start<0)||!text.includes('M30'))throw Error('缺少教学工序分界。')
+  if(((kind==='slot'||kind==='shaft'||kind==='facing'||kind==='faceShaft')&&(start<0||finish<=start))||
+    ((rectangle||kind==='trace'||kind==='multi')&&start<0)||!text.includes('M30'))throw Error('缺少教学工序分界。')
   const drilling=blocks.indexOf('T4 M6')
   let hole='',stage=''
   let edgeIndex=0
-  const firstOperation={facing:'T1 端面粗车',trace:'T7 自由轮廓',face:'T7 平面栅格铣',contour:'T7 矩形轮廓',pocket:'T7 矩形型腔',
+  let ring:NonNullable<Target['rings']>[number]|undefined
+  const shaftAt=blocks.indexOf('(SHAFT AFTER FACING);')
+  const shaftFinish=shaftAt>=0?blocks.indexOf('T0202;',shaftAt):-1
+  if(kind==='faceShaft'&&(shaftAt<finish||shaftFinish<=shaftAt))throw Error('外圆换刀分界无效。')
+  const firstOperation={faceShaft:'T1 端面粗车',multi:'T7 多轮廓',facing:'T1 端面粗车',trace:'T7 自由轮廓',face:'T7 平面栅格铣',contour:'T7 矩形轮廓',pocket:'T7 矩形型腔',
     slot:'T7 轴向分层粗铣',shaft:'T1 外圆粗车',holes:'准备'}[kind]
   const sourceMap=blocks.map((block,i)=>{
     let operation='准备'
-    if(rectangle||kind==='trace'){
+    const region=/^\(RING (C\d+) /.exec(block)
+    if(region){
+      ring=target.rings?.find(r=>r.id===region[1])
+      stage=''
+      if(!ring)throw Error('无法定位多轮廓来源。')
+    }
+    if(rectangle||kind==='trace'||ring){
       const marker=/^\((ROUGH|FINISH) LAYER (\d+) Z-/.exec(block)
       if(marker)edgeIndex=0
       if(marker)stage=(marker[1]==='FINISH'?' 精铣':' 粗铣')+' · 第 '+String(marker[2])+' 层'
     }
     if(start>=0&&i>=start)operation=firstOperation+stage
-    if(finish>=0&&i>=finish)operation=part==='M01'?'T2 双侧精铣':kind==='facing'?'T2 端面精车':'T2 外圆精车'
-    if(kind==='shaft' && /^(N10 |G01 Z|N20 )/.test(block))operation='T1 粗车与 T2 精车共用轮廓'
+    if(ring)operation=ring.id+' · T7 '+({trace:'沿线',face:'平面',pocket:'型腔',contour:'内轮廓'})[ring.feature]+stage
+    if(finish>=0&&i>=finish)operation=part==='M01'?'T2 双侧精铣':kind==='facing'||kind==='faceShaft'?'T2 端面精车':'T2 外圆精车'
+    if(shaftAt>=0&&i>=shaftAt)operation=i>=shaftFinish?'T2 外圆精车':'T1 外圆粗车'
+    if((kind==='shaft'||kind==='faceShaft'&&i>shaftAt) && /^(N10 |G01 Z|N20 )/.test(block))operation='T1 粗车与 T2 精车共用轮廓'
     if(drilling>0&&i>=drilling-1){
+      ring=undefined
       if(/^\(H\d+\)$/.test(block))hole=block.slice(1,-1)
       operation='T4 钻孔 '+hole
       if(block==='M9')hole=''
     }
-    if(target.trace&&/^G0[123] X/.test(block)){
-      const edge=target.trace[edgeIndex++]
+    const trace=ring?.trace??target.trace
+    const row={line:i+1,block,operation,ringId:ring?.id,dxfLine:undefined}
+    if(trace&&/^G0[123] X/.test(block)){
+      const edge=trace[edgeIndex++]
       if(!edge)throw Error('轮廓段缺少 DXF 来源。')
-      return {line:i+1,block,operation:operation+' · DXF L'+String(edge.line),dxfLine:edge.line}
+      return {...row,operation:operation+' · DXF L'+String(edge.line),dxfLine:edge.line}
     }
-    return {line:i+1,block,operation}
+    return row
   })
-  return {target,revision,model:model.name,setup:structuredClone(setup),drills,machine:machine.id,control:control.id,
+  const outputDrills=drills.map(op=>{
+    const at=blocks.indexOf('('+op.id+')')
+    if(at<0)throw Error('无法定位钻孔输出段。')
+    return {...op,blocks:blocks.slice(at+1,at+1+op.blocks.length)}
+  })
+  const {controlDigest,codeSystem,software,rule,model:controllerName}=profile(control)
+  const {machineDigest,revision:machineRevision}=machineBinding(machine)
+  const binding={controllerName,software,codeSystem,rule,controlDigest,machineDigest,machineRevision,
+    increments:unit==='inch'?'IS-C · 0.00001 in':'0.001 mm',postVersion:'0.7.0-p6',
+    references:['B-64602EN/01',part==='L01'?'B-64604EN-1/01':'B-64604EN-2/01','B-64610EN/01']}
+  return {target,revision,model:model.name,binding,setup:structuredClone(setup),drills:outputDrills,machine:machine.id,control:control.id,
     stock:job.setup.stock,g54:job.setup.workOffsets.G54,
-    post:'NC-Studio / '+part+' / 0.7.0-p5',precision:'公制 0.001 mm，超差拒绝',
+    post:'NC-Studio / '+part+' / 0.7.0-p6',precision,unit,conversion,
     text,levels,sourceMap}
 }
 export type Plan=ReturnType<typeof post>

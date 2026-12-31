@@ -396,6 +396,7 @@ export const zhCN: Record<MessageKey, string> = {
   'diag.system-variable-not-simulated': '系统变量 #{n} 未仿真（读取为空）。',
   'diag.system-variable-write': '写入 #{n} 未仿真。',
   'diag.direct-corner-not-simulated': '直接转角“{word}”未仿真。',
+  'diag.cam-inch-invalid': '英制程序未匹配教学模板。请使用指定的车铣配置、独立 G20 段与五位小数英寸。',
   'diag.inch-not-converted': '英寸模式未进行单位换算，仿真仍将输入数值按毫米解释。',
   'diag.set-origin-not-simulated': '带轴的 {code}（设置原点）未仿真。',
   'diag.macro-not-in-dialect': '此控制系统不支持宏程序，但程序使用了宏程序。',

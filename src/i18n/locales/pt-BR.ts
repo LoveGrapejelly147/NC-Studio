@@ -396,6 +396,7 @@ export const ptBR: Record<MessageKey, string> = {
   'diag.system-variable-not-simulated': 'Variável de sistema #{n} não é simulada (lida como vazia).',
   'diag.system-variable-write': 'Escrita em #{n} não é simulada.',
   'diag.direct-corner-not-simulated': 'Canto direto "{word}" não é simulado.',
+  'diag.cam-inch-invalid': 'Programa em polegadas incompatível. Use o perfil didático CAM, G20 em bloco separado e cinco casas decimais.',
   'diag.inch-not-converted': 'Modo polegada: o desenho continua em milímetros.',
   'diag.set-origin-not-simulated': '{code} com eixos (definir origem) não é simulado.',
   'diag.macro-not-in-dialect': 'Este comando não tem macro, mas o programa usa.',

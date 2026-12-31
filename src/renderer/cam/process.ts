@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { fixtureSchema } from './fixture'
-import { drawing,type Model,type Setup } from './model'
+import { drawing,selectableRegions,type Model,type Setup } from './model'
 import { digest } from './verify'
 
 const revision=z.int().min(0).max(1e9)
@@ -15,8 +15,11 @@ const content=z.strictObject({
     part:z.enum(['M01','L01']),unit:z.enum(['mm','inch']).nullable(),
     zeroX:offset,zeroY:offset,mirror:z.boolean(),depth:offset,
     tool:z.union([z.literal(1),z.literal(2)]),post:z.enum(['teaching','unavailable']),
-    feature:z.enum(['auto','slot','holes','face','contour','pocket','shaft','facing','trace']).optional(),
+    feature:z.enum(['auto','slot','holes','face','contour','pocket','shaft','facing','trace','multi','faceShaft']).optional(),
     faceDepth:offset.optional(),
+    output:z.enum(['mm','inch']).optional(),
+    contours:z.array(z.strictObject({id:z.string().regex(/^C[1-9]\d{0,5}$/),
+      kind:z.enum(['trace','face','contour','pocket']),depth:offset})).max(8).optional(),
     fixture:fixtureSchema
   }),revision,history:z.array(change).max(80)
 })
@@ -38,6 +41,11 @@ function check(project:z.infer<typeof content>) {
   const model=drawing(source.name,source.text)
   const ids=new Set(model.entities.filter(e=>e.kind==='circle').map(e=>'H'+String(e.line)))
   if(Object.keys(setup.fixture.depths).some(k=>!ids.has(k)))throw Error('工程含有无法对应到原图的孔。')
+  if(setup.contours?.length){
+    const ids=new Set(selectableRegions(model,{...setup,feature:'multi'}).map(r=>r.id))
+    if(setup.part!=='M01'||setup.feature!=='multi'||new Set(setup.contours.map(c=>c.id)).size!==setup.contours.length||
+      setup.contours.some(c=>!ids.has(c.id)))throw Error('工程轮廓编号不存在或重复。')
+  }
   if(history.some((c,i)=>c.revision>revision||c.revision<=(history[i-1]?.revision??-1)))throw Error('工程的变更版本无效。')
   // An older v1 file has no feature field. Only add it after checking its original digest.
   const restored:Setup={...setup,feature:setup.feature??'auto'}
