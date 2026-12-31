@@ -8,7 +8,8 @@ import drill from '../../../examples/cam/M01-drill.dxf?raw'
 import plane from '../../../examples/cam/M01-plane.dxf?raw'
 import {exact,frame,standard,validateFixture,type Fixture} from './fixture'
 import {depthAt,type Hole} from './holes'
-import {rectangleFromSegments,type Rectangle,type Segment} from './contour'
+import type {Rectangle} from './contour'
+import {featureCandidates,type Feature} from './features'
 
 export type Part = 'L01' | 'M01'
 export type Unit = 'mm' | 'inch' | null
@@ -110,20 +111,43 @@ export interface Target {
 
 export type FeatureOption = {value:FeatureChoice;label:string}
 
+// Validate the boundary for both the picker and the post. Keep values relative
+// to the stock centre here and apply the selected G54 datum only at output.
+function millBoundary(entities:Entity[],cx:number,cy:number):Feature {
+  const edges=entities.filter(e=>e.kind==='line')
+  const segments=edges.map(e=>({line:e.line,x1:exact(e.x1-cx),y1:exact(e.y1-cy),x2:exact(e.x2-cx),y2:exact(e.y2-cy)}))
+  try {
+    const first=featureCandidates(segments)[0]
+    if(first)return first
+  } catch {
+    throw Error('请检查槽边是否平行等长，或矩形四条直边是否闭合且无重复。')
+  }
+  throw Error('未找到支持的特征。')
+}
+
 export function featureOptions(model:Model,setup:Setup):FeatureOption[] {
   if(model.kind!=='drawing')return []
   if(setup.part==='L01')return [{value:'auto',label:'自动 · 阶梯轴轮廓'}]
-  const lines=model.entities.filter(e=>e.kind==='line')
-  const circles=model.entities.filter(e=>e.kind==='circle')
-  if(circles.length&&!lines.length)return [{value:'auto',label:'自动 · 孔组'},{value:'holes',label:'孔组'}]
-  if(lines.length===2&&!circles.length)return [{value:'auto',label:'自动 · 开口槽'},{value:'slot',label:'开口槽'}]
-  if(lines.length===4&&!circles.length)return [
-    {value:'auto',label:'自动 · 平面铣'},
-    {value:'face',label:'平面铣'},
-    {value:'contour',label:'矩形轮廓'},
-    {value:'pocket',label:'矩形型腔'},
-  ]
-  return [{value:'auto',label:'自动识别'}]
+  const unknown:FeatureOption[]=[{value:'auto',label:'未识别加工特征'}]
+  if(model.entities.some(e=>e.kind==='arc'))return unknown
+  const count=model.entities.filter(e=>e.kind==='line').length
+  const holes=count!==model.entities.length
+  if(!count)return [{value:'auto',label:'自动 · 孔组'},{value:'holes',label:'孔组'}]
+  if(count!==2&&(count!==4||holes))return unknown
+  try {
+    const {cx,cy}=frame(setup.fixture)
+    const feature=millBoundary(placed(model.entities,setup),cx,cy)
+    if(feature.kind==='open-slot')return [
+      {value:'auto',label:holes?'自动 · 通槽与钻孔':'自动 · 开口槽'},
+      {value:'slot',label:holes?'开口槽与钻孔':'开口槽'},
+    ]
+    return [
+      {value:'auto',label:'请确认加工特征'},
+      {value:'face',label:'平面铣'},
+      {value:'contour',label:'矩形轮廓'},
+      {value:'pocket',label:'矩形型腔'},
+    ]
+  } catch {return unknown}
 }
 
 export function recognize(model:Model,setup:Setup):Target {
@@ -165,20 +189,22 @@ export function recognize(model:Model,setup:Setup):Target {
   }
   if(holes.length&&segments.length!==2)throw Error('孔与封闭面不能在同一教学工序中混合。')
   if(segments.length===4){
-    if(setup.feature==='slot'||setup.feature==='holes')throw Error('请选择平面、轮廓或型腔特征。')
-    const contourSegments:Segment[]=entities.filter((e): e is Extract<Entity,{kind:'line'}>=>e.kind==='line').map(e=>({line:e.line,x1:exact(e.x1-cx),y1:exact(e.y1-cy),x2:exact(e.x2-cx),y2:exact(e.y2-cy)}))
-    const rectangle=rectangleFromSegments(contourSegments)
-    if(rectangle.minX < -width/2 || rectangle.maxX > width/2 || rectangle.minY < -length/2 || rectangle.maxY > length/2)throw Error('封闭平面超出毛坯。')
-    if(rectangle.maxX-rectangle.minX<8||rectangle.maxY-rectangle.minY<8)throw Error('平面尺寸不足以容纳教学刀具。')
+    const {minX,maxX,minY,maxY}=millBoundary(entities,cx,cy)
+    const rectangle={minX,maxX,minY,maxY,lines}
+    const feature=setup.feature
+    if(feature!=='face'&&feature!=='contour'&&feature!=='pocket')throw Error('请确认矩形的加工特征，选择平面铣、矩形轮廓或矩形型腔。')
+    const narrow=Math.min(maxX-minX,maxY-minY)
+    if(narrow<8)throw Error('矩形宽度小于 T7 刀径 8 mm。')
+    if(feature!=='face'&&narrow<=8)throw Error('闭合刀路要求长宽均大于 T7 刀径 8 mm。')
     const size=exact(setup.depth)
-    if(size<1||size>8)throw Error('教学平面深度范围为 1～8 mm。')
-    if(setup.fixture.allowance>=size)throw Error('粗铣底余量必须小于平面深度。')
-    const feature=setup.feature==='contour'?'contour':setup.feature==='pocket'?'pocket':'face'
+    if(size<1||size>8)throw Error('教学铣削深度范围为 1～8 mm。')
+    if(setup.fixture.allowance>=size)throw Error('粗铣底余量必须小于加工深度。')
     return {part,size,span:0,lines,holes,feature,rectangle}
   }
   if(setup.feature!=='auto'&&setup.feature!=='slot')throw Error('当前图纸只支持开口槽特征。')
-  const half=exact(bounds(edges).maxX-cx)
-  if(segments.length!==2||!includes(-half,-length/2,-half,length/2)||!includes(half,-length/2,half,length/2))
+  const slot=millBoundary(entities,cx,cy)
+  const half=slot.maxX
+  if(slot.kind!=='open-slot'||slot.minX!==-half||slot.minY!==-length/2||slot.maxY!==length/2)
     throw Error('需关于板料中心对称、两端贯通 Y 边界的两条槽边。开口槽不可按型腔加工。')
   const span=exact(half*2), size=exact(setup.depth)
   if(size<1||size>8)throw Error('教学槽深范围为 1～8 mm。')

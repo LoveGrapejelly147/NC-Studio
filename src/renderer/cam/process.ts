@@ -15,7 +15,7 @@ const content=z.strictObject({
     part:z.enum(['M01','L01']),unit:z.enum(['mm','inch']).nullable(),
     zeroX:offset,zeroY:offset,mirror:z.boolean(),depth:offset,
     tool:z.union([z.literal(1),z.literal(2)]),post:z.enum(['teaching','unavailable']),
-    feature:z.enum(['auto','slot','holes','face','contour','pocket']).optional().default('auto'),
+    feature:z.enum(['auto','slot','holes','face','contour','pocket']).optional(),
     fixture:fixtureSchema
   }),revision,history:z.array(change).max(80)
 })
@@ -38,7 +38,9 @@ function check(project:z.infer<typeof content>) {
   const ids=new Set(model.entities.filter(e=>e.kind==='circle').map(e=>'H'+String(e.line)))
   if(Object.keys(setup.fixture.depths).some(k=>!ids.has(k)))throw Error('工程含有无法对应到原图的孔。')
   if(history.some((c,i)=>c.revision>revision||c.revision<=(history[i-1]?.revision??-1)))throw Error('工程的变更版本无效。')
-  return {model,setup,revision,history}
+  // An older v1 file has no feature field. Only add it after checking its original digest.
+  const restored:Setup={...setup,feature:setup.feature??'auto'}
+  return {model,setup:restored,revision,history}
 }
 
 // Persist the recipe only. Neither NC nor an existing acceptance result is

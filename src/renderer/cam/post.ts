@@ -4,7 +4,8 @@ import { EXAMPLES,loadBundled } from '../bundled'
 import { setupFromProject } from '../project'
 import { recognize, type Model, type Part, type Setup, type Target } from './model'
 import {rasterPasses} from './contour'
-import {profilePasses,type Feature} from './features'
+import {profilePasses} from './features'
+import {millLayers,type Layer} from './layers'
 
 export function teachingJob(part:Part,fixture?:Fixture) {
   const id=part==='M01'?'M01_SLOT.cncsim':'L01_阶梯轴.cncsim'
@@ -84,11 +85,16 @@ function rectangleProgram(base:string,target:Target,setup:Setup,kind:'face'|'con
   const {setup:jobSetup}=teachingJob('M01')
   const tool=jobSetup.tools?.tools.find(t=>t.number===7&&t.type==='flat-endmill')
   if(!tool||tool.diameter!==8)throw Error('需要教学刀库中的 T7 Ø8 平底立铣刀。')
-  const geometry:Feature={kind:kind==='face'?'pocket':kind,lines:rectangle.lines,minX:work.minX,maxX:work.maxX,minY:work.minY,maxY:work.maxY}
-  const passes=kind==='contour'
-    ?profilePasses(geometry,tool.diameter,target.size,f.allowance,f.clearance,420)
-    :rasterPasses(work,tool.diameter,target.size,f.allowance,f.clearance,420)
-  const words=passes.map(row=>row.join(' ')).join('\n')
+  const layers:Layer[]=kind==='face'
+    ?[{depth:Number((target.size-f.allowance).toFixed(3)),finish:false,paths:['raster']}]
+    :millLayers(kind,target.size,f.allowance)
+  const words=layers.flatMap((layer,index)=>{
+    const label='('+(layer.finish?'FINISH':'ROUGH')+' LAYER '+String(index+1)+' Z-'+layer.depth.toFixed(3)+')'
+    const passes=layer.paths.flatMap(path=>path==='profile'
+      ?profilePasses({...work,kind:'contour'},tool.diameter,layer.depth,0,f.clearance,420)
+      :rasterPasses(work,tool.diameter,layer.depth,0,f.clearance,420))
+    return [label,...passes.map(row=>row.join(' '))]
+  }).join('\n')
   const source=edit(base,'(STOCK 80 X 60 X 20 - G54 TOP CENTRE)', '(STOCK '+[f.width,f.length,f.thick].join(' X ')+' - G54 TOP '+f.datum.toUpperCase()+' - '+f.face.toUpperCase()+')')
   const marker='(T7 DIA 8 - CENTRE PASS)'
   const at=source.indexOf(marker)
@@ -96,7 +102,7 @@ function rectangleProgram(base:string,target:Target,setup:Setup,kind:'face'|'con
   const head=source.slice(0,at)
   const label=kind==='face'?'RECTANGULAR PLANE':kind==='contour'?'RECTANGULAR CONTOUR':'RECTANGULAR POCKET'
   const section=['(T7 DIA 8 - '+label+')','T7 M6','G90 G54 G0 X'+work.minX.toFixed(3)+' Y'+work.minY.toFixed(3)+' S5000 M3','G43 Z'+f.clearance.toFixed(3)+' H7',words,'M5','G91 G28 Z0.','G49','G90','M30','%'].join('\n')
-  return {text:head+section,levels:[Number((target.size-f.allowance).toFixed(3))]}
+  return {text:head+section,levels:layers.map(layer=>layer.depth)}
 }
 function millProgram(base:string,target:Target,{fixture:f,tool}:Setup,job:ReturnType<typeof teachingJob>) {
   const plate=frame(f)
@@ -130,18 +136,27 @@ export function post(model:Model,setup:Setup,revision:number) {
   const job=teachingJob(part,setup.fixture)
   const {ex,control,machine}=job
   const base=ex.programText.replace(/\r\n?/g,'\n')
-  const {text,levels,drills}=part==='M01'?(['face','contour','pocket'] as const).includes(target.feature as 'face'|'contour'|'pocket')
-    ?{...rectangleProgram(base,target,setup,target.feature as 'face'|'contour'|'pocket'),drills:[]}
-    :{...millProgram(base,target,setup,job)}:{...shaft(base,target),drills:[]}
+  const kind=target.feature
+  const rectangle=kind==='face'||kind==='contour'||kind==='pocket'
+  const {text,levels,drills}=rectangle
+    ?{...rectangleProgram(base,target,setup,kind),drills:[]}
+    :part==='M01'?millProgram(base,target,setup,job):{...shaft(base,target),drills:[]}
   const blocks=text.split('\n')
   const start=blocks.indexOf(part==='M01'?'T7 M6':'T0101;')
   const finish=blocks.indexOf(part==='M01'?'T2 M6':'T0202;')
-  if(((target.feature==='slot'||target.feature==='shaft')&&(start<0||finish<=start))||(['face','contour','pocket'] as const).includes(target.feature as 'face'|'contour'|'pocket')&&start<0||!text.includes('M30'))throw Error('缺少教学工序分界。')
+  if(((kind==='slot'||kind==='shaft')&&(start<0||finish<=start))||
+    (rectangle&&start<0)||!text.includes('M30'))throw Error('缺少教学工序分界。')
   const drilling=blocks.indexOf('T4 M6')
-  let hole=''
+  let hole='',stage=''
+  const firstOperation={face:'T7 平面栅格铣',contour:'T7 矩形轮廓',pocket:'T7 矩形型腔',
+    slot:'T7 轴向分层粗铣',shaft:'T1 外圆粗车',holes:'准备'}[kind]
   const sourceMap=blocks.map((block,i)=>{
     let operation='准备'
-    if(start>=0&&i>=start)operation=part==='M01'?(target.feature==='face'?'T7 平面栅格铣':target.feature==='contour'?'T7 矩形轮廓':target.feature==='pocket'?'T7 矩形型腔':'T7 轴向分层粗铣'):'T1 外圆粗车'
+    if(rectangle){
+      const marker=/^\((ROUGH|FINISH) LAYER (\d+) Z-/.exec(block)
+      if(marker)stage=(marker[1]==='FINISH'?' 精铣':' 粗铣')+' · 第 '+String(marker[2])+' 层'
+    }
+    if(start>=0&&i>=start)operation=firstOperation+stage
     if(finish>=0&&i>=finish)operation=part==='M01'?'T2 双侧精铣':'T2 外圆精车'
     if(part==='L01' && /^(N10 |G01 Z|N20 )/.test(block))operation='T1 粗车与 T2 精车共用轮廓'
     if(drilling>0&&i>=drilling-1){

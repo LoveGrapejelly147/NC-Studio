@@ -8,7 +8,7 @@ import {preflight,reread} from '../../src/renderer/cam/verify'
 
 type Segment={line:number;x1:number;y1:number;x2:number;y2:number}
 const cases=fixture.cases as Array<{title:string;segments:Segment[];pass:boolean}>
-const settings={...defaults('M01'),unit:'mm' as const}
+const settings={...defaults('M01'),unit:'mm' as const,feature:'face' as const}
 const nc=(text:string)=>new File([text],'plane.nc')
 
 describe('P3 closed plane recognition and raster post',()=>{

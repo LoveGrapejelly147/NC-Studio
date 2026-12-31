@@ -1,0 +1,15 @@
+[
+  {"depth":5,"allowance":0.2,"expected":[2,4,4.8,5]},
+  {"depth":4.2,"allowance":0.2,"expected":[2,4,4.2]},
+  {"depth":1,"allowance":0.999,"expected":[0.001,1]},
+  {"depth":8,"allowance":0.1,"expected":[2,4,6,7.9,8]},
+  {"depth":7.125,"allowance":0.125,"expected":[2,4,6,7,7.125]},
+  {"depth":2.101,"allowance":0.1,"expected":[2,2.001,2.101]},
+  {"depth":1,"allowance":1,"expected":null},
+  {"depth":0.999,"allowance":0.1,"expected":null},
+  {"depth":8.001,"allowance":0.1,"expected":null},
+  {"depth":5,"allowance":0.099,"expected":null},
+  {"depth":5,"allowance":1.001,"expected":null},
+  {"depth":5,"allowance":0.2001,"expected":null},
+  {"depth":4.0001,"allowance":0.2,"expected":null}
+]

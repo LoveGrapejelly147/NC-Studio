@@ -1,4 +1,5 @@
-export type Segment = { line: number; x1: number; y1: number; x2: number; y2: number };
+import {rectangleFromSegments,type Segment} from './contour'
+export type {Segment} from './contour'
 export type FeatureKind = 'open-slot' | 'contour' | 'pocket';
 export type Feature = { kind: FeatureKind; lines: number[]; minX: number; maxX: number; minY: number; maxY: number };
 
@@ -78,6 +79,13 @@ function normalizeSegments(segments: readonly Segment[]): NormSeg[] {
 }
 
 export function featureCandidates(segments: readonly Segment[]): Feature[] {
+  if (segments.length === 4) {
+    const rectangle = rectangleFromSegments(segments, EPS);
+    return [
+      { kind: 'contour', ...rectangle },
+      { kind: 'pocket', ...rectangle, lines: [...rectangle.lines] },
+    ];
+  }
   const items = normalizeSegments(segments);
   const lines = items.map((s) => s.line);
 
@@ -92,34 +100,6 @@ export function featureCandidates(segments: readonly Segment[]): Feature[] {
       throw new Error('Invalid open-slot vertical segment bounds');
     }
     return [{ kind: 'open-slot', lines, minX, maxX, minY: a.minY, maxY: a.maxY }];
-  }
-
-  if (items.length === 4) {
-    const minX = cleanZero(Math.min(...items.map((s) => s.minX)));
-    const maxX = cleanZero(Math.max(...items.map((s) => s.maxX)));
-    const minY = cleanZero(Math.min(...items.map((s) => s.minY)));
-    const maxY = cleanZero(Math.max(...items.map((s) => s.maxY)));
-    if (maxX - minX <= EPS || maxY - minY <= EPS) throw new Error('Degenerate rectangle bounds');
-    let bottom = false;
-    let top = false;
-    let left = false;
-    let right = false;
-    for (const s of items) {
-      if (s.axis === 'H' && near(s.minX, minX) && near(s.maxX, maxX)) {
-        if (near(s.minY, minY) && !bottom) { bottom = true; continue; }
-        if (near(s.minY, maxY) && !top) { top = true; continue; }
-      }
-      if (s.axis === 'V' && near(s.minY, minY) && near(s.maxY, maxY)) {
-        if (near(s.minX, minX) && !left) { left = true; continue; }
-        if (near(s.minX, maxX) && !right) { right = true; continue; }
-      }
-      throw new Error('Segments do not form a closed axis-aligned rectangle');
-    }
-    if (!bottom || !top || !left || !right) throw new Error('Incomplete rectangle edges');
-    return [
-      { kind: 'contour', lines: [...lines], minX, maxX, minY, maxY },
-      { kind: 'pocket', lines: [...lines], minX, maxX, minY, maxY },
-    ];
   }
 
   throw new Error('Unsupported geometry');

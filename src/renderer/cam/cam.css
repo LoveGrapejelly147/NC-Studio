@@ -34,7 +34,11 @@
 .cam-group span { min-width:95px; font-variant-numeric:tabular-nums; }
 .cam .btn.tiny { padding:3px 7px; }
 .cam .btn[aria-pressed=true] { color:#122131; background:#ffc95b; border-color:#dea626; }
-.cam-ring { cursor:pointer; }
+.cam-ring,.cam-edge,.cam-region { cursor:pointer; }
+.cam-edge:hover { stroke:#ffd46177; }
+.cam-region:hover { fill:#ffc95b28; }
+.cam-pick span { color:var(--muted); font-size:12px; margin-left:auto; }
+.cam-pair input[readonly] { display:block; box-sizing:border-box; width:100%; margin-top:3px; padding:5px; border:1px solid var(--line); border-radius:4px; color:var(--muted); background:var(--panel); }
 .cam-view polyline { pointer-events:none; }
 .cam-ring:hover { stroke:#ffd461; }
 .cam-bar { row-gap:6px; }

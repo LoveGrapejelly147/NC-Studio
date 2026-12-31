@@ -26,7 +26,7 @@ function replay(text:string,plan:Plan) {
   const {moves,diagnostics,finished}=result
   if(diagnostics.length||!finished||!moves.length)throw Error('程序未完整执行或有诊断，无法验证。')
   const feeds=moves.filter(m=>m.kind==='feed').map(m=>({
-    line:m.line+1,tool:m.state.tool,x:m.position.X,y:m.position.Y,z:m.position.Z,
+    line:m.line+1,finish: m.state.tool===2||!!plan.sourceMap[m.line]?.operation.includes('精铣'),tool:m.state.tool,x:m.position.X,y:m.position.Y,z:m.position.Z,
     path:(m.toolCenter??m.points).map(([x,y,z])=>part==='M01'?[x,y]:[z,x])
   }))
   if(part==='L01') {
@@ -53,23 +53,35 @@ function replay(text:string,plan:Plan) {
       entry:inMaterial(fixture,x,y,0),bottom:depth===null?null:inMaterial(fixture,x,y,-depth)}
   })
   if(target.feature==='holes')return {size:0,span:0,resolution:h.cell,issue,feeds,samples:[],holes,allowance:null}
-  if(target.feature==='face'||target.feature==='pocket'){
+  if(target.rectangle){
     const rect=target.rectangle
-    if(!rect)throw Error('回读缺少平面边界。')
-    const inset=4.5
-    const points:[number,number][]=[[cx,cy],[cx+rect.minX+inset,cy+rect.minY+inset],[cx+rect.maxX-inset,cy+rect.minY+inset],[cx+rect.maxX-inset,cy+rect.maxY-inset],[cx+rect.minX+inset,cy+rect.maxY-inset]]
-    const samples=points.map(([x,y])=>{const sample=surfacePoint(h,x,y);if(!sample)throw Error('平面测点超出毛坯。');return clean(h.top-sample[2])})
+    const centre:[number,number]=[cx+(rect.minX+rect.maxX)/2,cy+(rect.minY+rect.maxY)/2]
+    const x0=cx+rect.minX+4,x1=cx+rect.maxX-4,y0=cy+rect.minY+4,y1=cy+rect.maxY-4
+    const points:[number,number][]=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]
+    const contour=target.feature==='contour'
+    if(!contour)points.unshift(centre)
+    if(target.feature!=='face')points.push([centre[0],y0],[centre[0],y1],[x0,centre[1]],[x1,centre[1]])
+    const measure=(field:typeof h,[x,y]:[number,number])=>{
+      const sample=surfacePoint(field,x,y)
+      if(!sample)throw Error('矩形测点超出毛坯。')
+      return clean(field.top-sample[2])
+    }
+    const samples=points.map(p=>measure(h,p))
     const size=samples[0]??0
-    return {size,span:0,resolution:h.cell,issue,feeds,samples,holes,allowance:clean(target.size-size)}
-  }
-  if(target.feature==='contour'){
-    const rect=target.rectangle
-    if(!rect)throw Error('回读缺少轮廓边界。')
-    const inset=4.5
-    const points:[number,number][]=[[cx+rect.minX+inset,cy+rect.minY+inset],[cx+rect.maxX-inset,cy+rect.minY+inset],[cx+rect.maxX-inset,cy+rect.maxY-inset],[cx+rect.minX+inset,cy+rect.maxY-inset]]
-    const samples=points.map(([x,y])=>{const sample=surfacePoint(h,x,y);if(!sample)throw Error('轮廓测点超出毛坯。');return clean(h.top-sample[2])})
-    const size=samples[0]??0
-    return {size,span:0,resolution:h.cell,issue,feeds,samples,holes,allowance:clean(target.size-size)}
+    let roughSamples=samples
+    if(target.feature!=='face'){
+      const finish=moves.findIndex(m=>m.kind==='feed'&&plan.sourceMap[m.line]?.operation.includes('精铣'))
+      if(finish<=0)throw Error('缺少矩形精铣工序。')
+      const rough=studyMill(mill,moves,{last:finish-1})
+      if(rough.incomplete)throw Error('无法验证矩形粗铣余量。')
+      roughSamples=points.map(p=>measure(rough.h,p))
+    }
+    const allowances=roughSamples.map(z=>clean(target.size-z))
+    const allowance=allowances.find(a=>a!==fixture.allowance)??allowances[0]??null
+    const centreDepth=measure(h,centre)
+    // Only classify an uncut core when it is wider than two sampling cells.
+    const protectCentre=contour&&Math.min(x1-x0,y1-y0)>8+2*h.cell
+    return {size,span:0,resolution:h.cell,issue,feeds,samples,holes,allowance,roughSamples,centreDepth,protectCentre}
   }
   const slot=centreSlot({...h,x0:h.x0-cx},cy)
   if(!slot)throw Error('回读无法识别槽底。')
@@ -87,13 +99,11 @@ function replay(text:string,plan:Plan) {
 }
 
 function conforms({target,setup}:Plan,actual:ReturnType<typeof replay>) {
-  if(target.feature==='face'||target.feature==='pocket'){
-    const expected=target.size-setup.fixture.allowance
-    return !actual.issue&&actual.samples.length===5&&actual.samples.every(v=>Math.abs(v-expected)<0.0001)
-  }
-  if(target.feature==='contour'){
-    const expected=target.size-setup.fixture.allowance
-    return !actual.issue&&actual.samples.length===4&&actual.samples.every(v=>Math.abs(v-expected)<0.0001)
+  if(target.rectangle){
+    const expected=target.feature==='face'?target.size-setup.fixture.allowance:target.size
+    return !actual.issue&&actual.samples.length===(target.feature==='face'?5:target.feature==='contour'?8:9)&&
+      actual.samples.every(v=>Math.abs(v-expected)<0.0001)&&actual.allowance===setup.fixture.allowance&&
+      (!actual.protectCentre||actual.centreDepth===0)
   }
   return !actual.issue&&Math.abs(actual.span-target.span)<=actual.resolution*2+1e-6&&
     actual.samples.every(v=>Math.abs(v-target.size)<0.0001)&&
@@ -125,8 +135,10 @@ function changedBlocks(plan:Plan,text:string) {
       /^G0 X-?\d{1,3}\.\d{0,3} Y-?\d{1,3}\.\d{0,3}$/:
       operation.startsWith('T4 钻孔 H')&&block.startsWith('G99 G83 ')?
       /^G99 G83 Z-\d{1,2}\.\d{0,3} R2\. Q5\. F220\.$/:
-      ['face','contour','pocket'].includes(plan.target.feature)&&block.startsWith('G01 Z')?/^G01 Z-\d{1,2}\.\d{0,3} F\d{1,4}\.\d{0,3}$/:
-      ['face','contour','pocket'].includes(plan.target.feature)&&block.startsWith('G01 X')?/^G01 X-?\d{1,3}\.\d{0,3} Y-?\d{1,3}\.\d{0,3} F\d{1,4}\.\d{0,3}$/:
+      plan.target.rectangle&&block.startsWith('G01 Z')?/^G01 Z-\d{1,2}\.\d{0,3} F420\.000$/:
+      plan.target.rectangle&&block.startsWith('G01 X')?
+        block.includes(' F')?/^G01 X-?\d{1,3}\.\d{0,3} Y-?\d{1,3}\.\d{0,3} F420\.000$/:
+          /^G01 X-?\d{1,3}\.\d{0,3} Y-?\d{1,3}\.\d{0,3}$/:
       plan.target.part==='M01'?/^G1 Z-(\d{1,2}(?:\.\d{0,3})?) F180\.$/:
       block.startsWith('N10 ')?/^N10 G00 X(\d{1,2}(?:\.\d{0,3})?);$/:/^G01 Z-(\d{1,2}(?:\.\d{0,3})?) F0\.1;$/
     if(value===undefined||!cut.test(block)||!cut.test(value))
@@ -144,7 +156,13 @@ export async function reread(plan:Preview,file:File) {
   const hash=await digest(data)
   const changes=changedBlocks(plan,text)
   const actual=replay(text,plan)
-  const matches=conforms(plan,actual)
-  return {name:file.name,text,hash,actual,changes,matches,consistent:matches&&plan.hash===hash}
+  // Sparse probes alone can miss a shortened edge or a rough cut later overwritten.
+  const pathChanged=!!plan.target.rectangle&&changes.some(({before,after})=>{
+    const coords=(s:string)=>s.split(' ').slice(1).map(word=>Number(word.slice(1)))
+    const values=coords(after)
+    return coords(before).some((v,i)=>v!==values[i])
+  })
+  const matches=conforms(plan,actual)&&!pathChanged
+  return {name:file.name,text,hash,actual,changes,matches,pathChanged,consistent:matches&&plan.hash===hash}
 }
 export type Review=Awaited<ReturnType<typeof reread>>

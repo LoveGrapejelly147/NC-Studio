@@ -83,8 +83,11 @@ function Mesh({model}:{model: Extract<Model,{kind:'mesh'}>}) {
     <label className="cam-rotate">旋转 <input aria-label="旋转网格" type="range" min={-180} max={180} value={angle} onChange={e=>rotate(Number(e.target.value))}/>{angle}°</label></>
 }
 
-type Selection={active:string;focus:(id:string)=>void}
-function Draft({model,setup,cut,active,focus}:{model:Extract<Model,{kind:'drawing'}>;setup:Setup;cut?:Preview['calculated']}&Selection) {
+type Selection={
+  active:string;focus:(id:string)=>void
+  region:'slot'|'rectangle'|null;pickFeature:(feature:Setup['feature'])=>void
+}
+function Draft({model,setup,cut,active,focus,region,pickFeature}:{model:Extract<Model,{kind:'drawing'}>;setup:Setup;cut?:Preview['calculated']}&Selection) {
   const turn=setup.part==='L01'
   const showStock=setup.unit!==null
   const safe=(n:number,d:number)=>Number.isFinite(n)&&Math.abs(n)<=1e6?n:d
@@ -93,6 +96,10 @@ function Draft({model,setup,cut,active,focus}:{model:Extract<Model,{kind:'drawin
   const {width,length,cx,cy}=frame(fixture)
   const paths=placed(model.entities,{...setup,fixture,zeroX:safe(setup.zeroX,0),zeroY:safe(setup.zeroY,0)})
   const b=bounds(paths)
+  const boundary=region?bounds(paths.filter(e=>e.kind==='line')):null
+  const inside=region==='slot'?'slot':'pocket'
+  const edge=region==='slot'?'slot':'contour'
+  const filled=setup.feature===inside||setup.feature==='face'
   const left=turn?-80:cx-width/2,top=turn?20:cy+length/2,bottom=turn?0:cy-length/2
   const right=turn?0:cx+width/2
   const x=showStock?Math.min(b.minX,left):b.minX,y=showStock?Math.max(b.maxY,top):b.maxY
@@ -108,15 +115,22 @@ function Draft({model,setup,cut,active,focus}:{model:Extract<Model,{kind:'drawin
           strokeDasharray={String(step*0.6)} stroke="#81a6b9" strokeWidth={step*0.068}/>
         <circle r={step*0.4} fill="#fff"/>
       </>}
+      {boundary&&<rect data-feature={inside} className="cam-region"
+        x={boundary.minX} y={boundary.minY} width={boundary.maxX-boundary.minX} height={boundary.maxY-boundary.minY}
+        fill={filled?setup.feature==='face'?'#69e0ee35':'#ffc95b36':'transparent'}
+        onClick={()=>pickFeature(inside)}><title>{inside==='slot'?'选择开口槽':'选择矩形型腔'}</title></rect>}
       <g stroke="#69e0ee" strokeWidth={step*0.24}>
-        {paths.map(e=>e.kind==='line'?<line key={e.line} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2}/>:
+        {paths.map(e=>e.kind==='line'?<line key={e.line} x1={e.x1} stroke={region&&setup.feature===edge?'#ffc95b':undefined} y1={e.y1} x2={e.x2} y2={e.y2}/>:
           e.kind==='arc'?<path key={e.line} d={arc(e)}/>:<circle key={e.line} cx={e.x} cy={e.y} r={e.r}
             className={turn||!showStock?'':'cam-ring'} data-hole={'H'+String(e.line)}
             fill={!turn&&active==='H'+String(e.line)?'#f6c45080':'transparent'}
             onClick={()=>{if(!turn&&showStock)focus('H'+String(e.line))}}><title>H{e.line} · Ø{fmt(2*e.r)}</title></circle>)}
       </g>
+      {region&&paths.map(e=>e.kind==='line'&&<line key={e.line} data-feature={edge} className="cam-edge"
+        x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke="transparent" strokeWidth={step*1.2}
+        onClick={()=>pickFeature(edge)}><title>DXF L{e.line} · {region==='slot'?'开口槽':'矩形轮廓'}</title></line>)}
       {cut?.feeds.map((f,i)=><polyline key={i} points={f.path.map(p=>p.join(',')).join(' ')} strokeWidth={step*0.15}
-        strokeDasharray={f.tool===2?undefined:String(step*0.55)} stroke={f.tool===2?'#ffac72':'#ffdb61'}>
+        strokeDasharray={f.finish?undefined:String(step*0.55)} stroke={f.finish?'#ffac72':'#ffdb61'}>
         <title>L{f.line} · T{f.tool} · Z{f.z}</title></polyline>)}
       {cut?.holes.map(h=><circle key={h.line} cx={h.x} cy={h.y} r={step*0.48} fill="#fbb843" pointerEvents="none"/>)}
     </g>
@@ -127,13 +141,13 @@ function Draft({model,setup,cut,active,focus}:{model:Extract<Model,{kind:'drawin
   </svg>
 }
 
-export function Drawing({model,setup,cut,active,focus}:{model:Model;setup:Setup;cut?:Preview['calculated']}&Selection) {
+export function Drawing({model,setup,cut,active,focus,region,pickFeature}:{model:Model;setup:Setup;cut?:Preview['calculated']}&Selection) {
   const sizes=model.kind==='mesh'?model.min.map((n,i)=>(model.max[i]??0)-n):[model.box.maxX-model.box.minX,model.box.maxY-model.box.minY]
   return <div className="cam-drawing">
     <div className="cam-caption"><strong>{model.name}</strong>
       <span>{model.kind==='mesh'?model.faces.length?String(new Set(model.faces.map(f=>f.solid)).size)+' 个实体 · '+String(model.faces.length)+' 个面':String(model.triangles.length/9)+' 个三角面':String(model.entities.length)+' 个图元'}</span></div>
-    <div className="cam-view">{model.kind==='mesh'?<Mesh model={model}/>:<Draft model={model} active={active} focus={focus} setup={setup} cut={cut}/>}</div>
+    <div className="cam-view">{model.kind==='mesh'?<Mesh model={model}/>:<Draft model={model} region={region} pickFeature={pickFeature} active={active} focus={focus} setup={setup} cut={cut}/>}</div>
     <div className="cam-caption"><span>包围盒 {sizes.map(x=>fmt(x*scale(setup.unit))).join(' × ')} {setup.unit?'mm':'原图单位'}</span>
-      {model.kind==='drawing'&&<span>{setup.part==='M01'&&<>{setup.fixture.face==='back'?'背面':'正面'} · G54 {setup.fixture.datum==='center'?'中心':'左下'} · </>}<i>图元</i> {cut&&<><i>粗加工</i> <i>精加工</i></>}</span>}</div>
+      {model.kind==='drawing'&&<span>{setup.part==='M01'&&<>{setup.fixture.face==='back'?'背面':'正面'} · G54 {setup.fixture.datum==='center'?'中心':'左下'} · </>}<i>图元</i> {cut&&<><i>粗加工</i> {cut.feeds.some(f=>f.finish)&&<i>精加工</i>}</>}</span>}</div>
   </div>
 }
