@@ -52,7 +52,16 @@ function replay(text:string,plan:Plan) {
       code:cycle.code,passes:passes.length,z:passes.at(-1)?.z,depth,
       entry:inMaterial(fixture,x,y,0),bottom:depth===null?null:inMaterial(fixture,x,y,-depth)}
   })
-  if(!target.span)return {size:0,span:0,resolution:h.cell,issue,feeds,samples:[],holes,allowance:null}
+  if(target.feature==='holes')return {size:0,span:0,resolution:h.cell,issue,feeds,samples:[],holes,allowance:null}
+  if(target.feature==='face'){
+    const rect=target.rectangle
+    if(!rect)throw Error('回读缺少平面边界。')
+    const inset=4.5
+    const points:[number,number][]=[[cx,cy],[cx+rect.minX+inset,cy+rect.minY+inset],[cx+rect.maxX-inset,cy+rect.minY+inset],[cx+rect.maxX-inset,cy+rect.maxY-inset],[cx+rect.minX+inset,cy+rect.maxY-inset]]
+    const samples=points.map(([x,y])=>{const sample=surfacePoint(h,x,y);if(!sample)throw Error('平面测点超出毛坯。');return clean(h.top-sample[2])})
+    const size=samples[0]??0
+    return {size,span:0,resolution:h.cell,issue,feeds,samples,holes,allowance:clean(target.size-size)}
+  }
   const slot=centreSlot({...h,x0:h.x0-cx},cy)
   if(!slot)throw Error('回读无法识别槽底。')
   const finish=moves.findIndex(m=>m.state.tool===2&&m.kind==='feed')
@@ -69,6 +78,10 @@ function replay(text:string,plan:Plan) {
 }
 
 function conforms({target,setup}:Plan,actual:ReturnType<typeof replay>) {
+  if(target.feature==='face'){
+    const expected=target.size-setup.fixture.allowance
+    return !actual.issue&&actual.samples.length===5&&actual.samples.every(v=>Math.abs(v-expected)<0.0001)
+  }
   return !actual.issue&&Math.abs(actual.span-target.span)<=actual.resolution*2+1e-6&&
     actual.samples.every(v=>Math.abs(v-target.size)<0.0001)&&
     (actual.allowance===null||Math.abs(actual.allowance-setup.fixture.allowance)<0.0001)&&
@@ -99,6 +112,8 @@ function changedBlocks(plan:Plan,text:string) {
       /^G0 X-?\d{1,3}\.\d{0,3} Y-?\d{1,3}\.\d{0,3}$/:
       operation.startsWith('T4 钻孔 H')&&block.startsWith('G99 G83 ')?
       /^G99 G83 Z-\d{1,2}\.\d{0,3} R2\. Q5\. F220\.$/:
+      plan.target.feature==='face'&&block.startsWith('G01 Z')?/^G01 Z-\d{1,2}\.\d{0,3} F\d{1,4}\.\d{0,3}$/:
+      plan.target.feature==='face'&&block.startsWith('G01 X')?/^G01 X-?\d{1,3}\.\d{0,3} Y-?\d{1,3}\.\d{0,3} F\d{1,4}\.\d{0,3}$/:
       plan.target.part==='M01'?/^G1 Z-(\d{1,2}(?:\.\d{0,3})?) F180\.$/:
       block.startsWith('N10 ')?/^N10 G00 X(\d{1,2}(?:\.\d{0,3})?);$/:/^G01 Z-(\d{1,2}(?:\.\d{0,3})?) F0\.1;$/
     if(value===undefined||!cut.test(block)||!cut.test(value))

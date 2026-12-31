@@ -5,8 +5,10 @@ import { parseStep } from './step'
 import lathe from '../../../examples/cam/L01.dxf?raw'
 import mill from '../../../examples/cam/M01.dxf?raw'
 import drill from '../../../examples/cam/M01-drill.dxf?raw'
+import plane from '../../../examples/cam/M01-plane.dxf?raw'
 import {exact,frame,standard,validateFixture,type Fixture} from './fixture'
 import {depthAt,type Hole} from './holes'
+import {rectangleFromSegments,type Rectangle,type Segment} from './contour'
 
 export type Part = 'L01' | 'M01'
 export type Unit = 'mm' | 'inch' | null
@@ -32,6 +34,7 @@ export function drawing(name: string, text: string) {
 
 export const example = (part: Part) => drawing(part+'.dxf', part==='L01' ? lathe : mill)
 export const drillExample = () => drawing('M01-drill.dxf',drill)
+export const planeExample = () => drawing('M01-plane.dxf',plane)
 
 function mesh(name: string, buffer: ArrayBuffer, step:boolean) {
   const {triangles,unit,faces} = step
@@ -99,6 +102,8 @@ export interface Target {
   span: number
   lines: number[]
   holes: Hole[]
+  feature: 'shaft'|'slot'|'holes'|'face'
+  rectangle?: Rectangle
 }
 
 export function recognize(model:Model,setup:Setup):Target {
@@ -131,14 +136,25 @@ export function recognize(model:Model,setup:Setup):Target {
     if(segments.length!==3||!includes(-span,size/2,0,size/2)||!includes(-span,size/2,-span,20)||!includes(-80,20,-span,20))
       throw Error('需要三段相接的阶梯轴上母线。右端为 Z0，纵坐标为半径。')
     if(size<20||size>38||span<15||span>45)throw Error('本模板支持直径 20～38、台阶长度 15～45 mm。')
-    return {part,size,span,lines,holes}
+    return {part,size,span,lines,holes,feature:'shaft'}
   }
-  if(!segments.length&&holes.length)return {part,size:0,span:0,lines,holes}
+  if(!segments.length&&holes.length)return {part,size:0,span:0,lines,holes,feature:'holes'}
+  if(holes.length&&segments.length!==2)throw Error('孔与封闭面不能在同一教学工序中混合。')
+  if(segments.length===4){
+    const contourSegments:Segment[]=entities.filter((e): e is Extract<Entity,{kind:'line'}>=>e.kind==='line').map(e=>({line:e.line,x1:exact(e.x1-cx),y1:exact(e.y1-cy),x2:exact(e.x2-cx),y2:exact(e.y2-cy)}))
+    const rectangle=rectangleFromSegments(contourSegments)
+    if(rectangle.minX < -width/2 || rectangle.maxX > width/2 || rectangle.minY < -length/2 || rectangle.maxY > length/2)throw Error('封闭平面超出毛坯。')
+    if(rectangle.maxX-rectangle.minX<8||rectangle.maxY-rectangle.minY<8)throw Error('平面尺寸不足以容纳教学刀具。')
+    const size=exact(setup.depth)
+    if(size<1||size>8)throw Error('教学平面深度范围为 1～8 mm。')
+    if(setup.fixture.allowance>=size)throw Error('粗铣底余量必须小于平面深度。')
+    return {part,size,span:0,lines,holes,feature:'face',rectangle}
+  }
   const half=exact(bounds(edges).maxX-cx)
   if(segments.length!==2||!includes(-half,-length/2,-half,length/2)||!includes(half,-length/2,half,length/2))
     throw Error('需关于板料中心对称、两端贯通 Y 边界的两条槽边。开口槽不可按型腔加工。')
   const span=exact(half*2), size=exact(setup.depth)
   if(size<1||size>8)throw Error('教学槽深范围为 1～8 mm。')
   if(setup.fixture.allowance>=size)throw Error('粗铣底余量必须小于槽深。')
-  return {part,size,span,lines,holes}
+  return {part,size,span,lines,holes,feature:'slot'}
 }
