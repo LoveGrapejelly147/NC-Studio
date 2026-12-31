@@ -85,7 +85,7 @@ function Mesh({model}:{model: Extract<Model,{kind:'mesh'}>}) {
 
 type Selection={
   active:string;focus:(id:string)=>void
-  region:'slot'|'rectangle'|null;pickFeature:(feature:Setup['feature'])=>void
+  region:'slot'|'rectangle'|'turn'|'trace'|null;pickFeature:(feature:Setup['feature'])=>void
 }
 function Draft({model,setup,cut,active,focus,region,pickFeature}:{model:Extract<Model,{kind:'drawing'}>;setup:Setup;cut?:Preview['calculated']}&Selection) {
   const turn=setup.part==='L01'
@@ -96,9 +96,9 @@ function Draft({model,setup,cut,active,focus,region,pickFeature}:{model:Extract<
   const {width,length,cx,cy}=frame(fixture)
   const paths=placed(model.entities,{...setup,fixture,zeroX:safe(setup.zeroX,0),zeroY:safe(setup.zeroY,0)})
   const b=bounds(paths)
-  const boundary=region?bounds(paths.filter(e=>e.kind==='line')):null
+  const boundary=region==='rectangle'||region==='slot'?bounds(paths.filter(e=>e.kind==='line')):null
   const inside=region==='slot'?'slot':'pocket'
-  const edge=region==='slot'?'slot':'contour'
+  const edge=region==='turn'?'shaft':region==='trace'?'trace':region==='slot'?'slot':'contour'
   const filled=setup.feature===inside||setup.feature==='face'
   const left=turn?-80:cx-width/2,top=turn?20:cy+length/2,bottom=turn?0:cy-length/2
   const right=turn?0:cx+width/2
@@ -121,14 +121,22 @@ function Draft({model,setup,cut,active,focus,region,pickFeature}:{model:Extract<
         onClick={()=>pickFeature(inside)}><title>{inside==='slot'?'选择开口槽':'选择矩形型腔'}</title></rect>}
       <g stroke="#69e0ee" strokeWidth={step*0.24}>
         {paths.map(e=>e.kind==='line'?<line key={e.line} x1={e.x1} stroke={region&&setup.feature===edge?'#ffc95b':undefined} y1={e.y1} x2={e.x2} y2={e.y2}/>:
-          e.kind==='arc'?<path key={e.line} d={arc(e)}/>:<circle key={e.line} cx={e.x} cy={e.y} r={e.r}
+          e.kind==='arc'?<path key={e.line} d={arc(e)} stroke={setup.feature==='trace'?'#ffc95b':undefined}/>:<circle key={e.line} cx={e.x} cy={e.y} r={e.r}
             className={turn||!showStock?'':'cam-ring'} data-hole={'H'+String(e.line)}
             fill={!turn&&active==='H'+String(e.line)?'#f6c45080':'transparent'}
             onClick={()=>{if(!turn&&showStock)focus('H'+String(e.line))}}><title>H{e.line} · Ø{fmt(2*e.r)}</title></circle>)}
       </g>
+      {region==='turn'&&showStock&&<>
+        <line x1={0} x2={0} y1={0} y2={20} stroke={setup.feature==='facing'?'#ffc95b':'#a6dbff'} strokeWidth={step*0.26}/>
+        <line data-feature="facing" className="cam-edge" x1={0} x2={0} y1={0} y2={20}
+          stroke="transparent" strokeWidth={step*1.2} onClick={()=>pickFeature('facing')}><title>选择毛坯右端面</title></line>
+      </>}
+      {region==='trace'&&paths.map(e=>e.kind==='arc'&&<path key={e.line} data-feature="trace" className="cam-edge"
+        d={arc(e)} stroke="transparent" strokeWidth={step*1.2}
+        onClick={()=>pickFeature('trace')}><title>DXF L{e.line} · 圆弧刀心线</title></path>)}
       {region&&paths.map(e=>e.kind==='line'&&<line key={e.line} data-feature={edge} className="cam-edge"
         x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke="transparent" strokeWidth={step*1.2}
-        onClick={()=>pickFeature(edge)}><title>DXF L{e.line} · {region==='slot'?'开口槽':'矩形轮廓'}</title></line>)}
+        onClick={()=>pickFeature(edge)}><title>DXF L{e.line} · {turn?'车削截面':region==='trace'?'自由轮廓刀心线':region==='slot'?'开口槽':'矩形轮廓'}</title></line>)}
       {cut?.feeds.map((f,i)=><polyline key={i} points={f.path.map(p=>p.join(',')).join(' ')} strokeWidth={step*0.15}
         strokeDasharray={f.finish?undefined:String(step*0.55)} stroke={f.finish?'#ffac72':'#ffdb61'}>
         <title>L{f.line} · T{f.tool} · Z{f.z}</title></polyline>)}

@@ -5,6 +5,10 @@ import { parseStep } from './step'
 import lathe from '../../../examples/cam/L01.dxf?raw'
 import mill from '../../../examples/cam/M01.dxf?raw'
 import drill from '../../../examples/cam/M01-drill.dxf?raw'
+import {traceEdges} from './trace'
+import {faceLevels} from './turning'
+import type {Edge} from './chain'
+import trace from '../../../examples/cam/M01-trace.dxf?raw'
 import plane from '../../../examples/cam/M01-plane.dxf?raw'
 import {exact,frame,standard,validateFixture,type Fixture} from './fixture'
 import {depthAt,type Hole} from './holes'
@@ -13,7 +17,7 @@ import {featureCandidates,type Feature} from './features'
 
 export type Part = 'L01' | 'M01'
 export type Unit = 'mm' | 'inch' | null
-export type FeatureChoice = 'auto'|'slot'|'holes'|'face'|'contour'|'pocket'
+export type FeatureChoice = 'auto'|'slot'|'holes'|'face'|'contour'|'pocket'|'shaft'|'facing'|'trace'
 export interface Setup {
   fixture: Fixture
   part: Part
@@ -25,6 +29,7 @@ export interface Setup {
   tool: number
   post: 'teaching' | 'unavailable'
   feature: FeatureChoice
+  faceDepth?: number
 }
 export const defaults = (part: Part): Setup => ({
   part, fixture:standard(), unit: null, zeroX: 0, zeroY: 0, mirror: false, depth: 5, tool: 2, post: 'teaching', feature: 'auto'
@@ -37,6 +42,7 @@ export function drawing(name: string, text: string) {
 
 export const example = (part: Part) => drawing(part+'.dxf', part==='L01' ? lathe : mill)
 export const drillExample = () => drawing('M01-drill.dxf',drill)
+export const traceExample = () => drawing('M01-trace.dxf',trace)
 export const planeExample = () => drawing('M01-plane.dxf',plane)
 
 function mesh(name: string, buffer: ArrayBuffer, step:boolean) {
@@ -105,7 +111,8 @@ export interface Target {
   span: number
   lines: number[]
   holes: Hole[]
-  feature: 'shaft'|'slot'|'holes'|'face'|'contour'|'pocket'
+  feature: Exclude<FeatureChoice,'auto'>
+  trace?: Edge[]
   rectangle?: Rectangle
 }
 
@@ -127,13 +134,20 @@ function millBoundary(entities:Entity[],cx:number,cy:number):Feature {
 
 export function featureOptions(model:Model,setup:Setup):FeatureOption[] {
   if(model.kind!=='drawing')return []
-  if(setup.part==='L01')return [{value:'auto',label:'自动 · 阶梯轴轮廓'}]
+  if(setup.part==='L01')return [{value:'auto',label:'自动 · 阶梯轴轮廓'},{value:'shaft',label:'车削截面'},{value:'facing',label:'车削右端面'}]
   const unknown:FeatureOption[]=[{value:'auto',label:'未识别加工特征'}]
-  if(model.entities.some(e=>e.kind==='arc'))return unknown
+  const free=():FeatureOption[]=>{
+    if(model.entities.some(e=>e.kind==='circle'))return unknown
+    try {
+      traceEdges(placed(model.entities,setup),setup.mirror!==(setup.fixture.face==='back'))
+      return [{value:'auto',label:'请确认刀心轨迹'},{value:'trace',label:'自由轮廓 · 沿线铣'}]
+    } catch {return unknown}
+  }
+  if(model.entities.some(e=>e.kind==='arc'))return free()
   const count=model.entities.filter(e=>e.kind==='line').length
   const holes=count!==model.entities.length
   if(!count)return [{value:'auto',label:'自动 · 孔组'},{value:'holes',label:'孔组'}]
-  if(count!==2&&(count!==4||holes))return unknown
+  if(count!==2&&(count!==4||holes))return free()
   try {
     const {cx,cy}=frame(setup.fixture)
     const feature=millBoundary(placed(model.entities,setup),cx,cy)
@@ -147,7 +161,7 @@ export function featureOptions(model:Model,setup:Setup):FeatureOption[] {
       {value:'contour',label:'矩形轮廓'},
       {value:'pocket',label:'矩形型腔'},
     ]
-  } catch {return unknown}
+  } catch {return free()}
 }
 
 export function recognize(model:Model,setup:Setup):Target {
@@ -163,6 +177,22 @@ export function recognize(model:Model,setup:Setup):Target {
   const [xMin,xMax,yMin,yMax]=turn?[-80,0,0,20] as const:[cx-width/2,cx+width/2,cy-length/2,cy+length/2] as const
   if(box.minX<xMin-1e-8||box.maxX>xMax+1e-8||box.minY<yMin-1e-8||box.maxY>yMax+1e-8)
     throw Error('模型超出毛坯。请核对单位、方向及原点。')
+  if(!turn&&setup.feature==='trace'){
+    const trace=traceEdges(entities,setup.mirror!==(setup.fixture.face==='back'))
+    if(box.minX<xMin+4-1e-8||box.maxX>xMax-4+1e-8||box.minY<yMin+4-1e-8||box.maxY>yMax-4+1e-8)
+      throw Error('自由轮廓为刀心轨迹，沿线距毛坯边缘至少留 T7 半径 4 mm。')
+    const size=exact(setup.depth)
+    if(size<1||size>8||size<=setup.fixture.allowance)throw Error('沿线铣深度须在 1～8 mm 内且大于底余量。')
+    return {part,feature:'trace',size,span:0,lines:trace.map(e=>e.line),holes:[],trace}
+  }
+  if(!turn&&setup.feature==='auto'){
+    if(featureOptions(model,setup).some(o=>o.value==='trace'))
+      throw Error('请点选轮廓，确认 DXF 为刀心轨迹。')
+    // Preserve the geometric reason for rejecting an invalid arc or loop.
+    if(!entities.some(e=>e.kind==='circle')&&
+       (entities.some(e=>e.kind==='arc')||entities.length>4))
+      traceEdges(entities,setup.mirror!==(setup.fixture.face==='back'))
+  }
   const holes=candidates(model,setup)
   const edges=entities.filter(e=>turn||e.kind!=='circle')
   const lines=edges.map(e=>e.line)
@@ -175,12 +205,17 @@ export function recognize(model:Model,setup:Setup):Target {
   })
   const includes=(...row:number[])=>segments.some(seg=>row.every((n,i)=>n===seg[i]))
   if(turn) {
-    if(setup.feature!=='auto')throw Error('阶梯轴只支持自动轮廓特征。')
+    if(!['auto','shaft','facing'].includes(setup.feature))throw Error('请选择车削截面或右端面。')
     const size=exact(box.minY*2)
     const span=-(segments.find(s=>s[0]===s[2])?.[0]??0)
     if(segments.length!==3||!includes(-span,size/2,0,size/2)||!includes(-span,size/2,-span,20)||!includes(-80,20,-span,20))
       throw Error('需要三段相接的阶梯轴上母线。右端为 Z0，纵坐标为半径。')
     if(size<20||size>38||span<15||span>45)throw Error('本模板支持直径 20～38、台阶长度 15～45 mm。')
+    if(setup.feature==='facing'){
+      const depth=setup.faceDepth??1
+      faceLevels(depth)
+      return {part,size:exact(depth),span:0,lines,holes,feature:'facing'}
+    }
     return {part,size,span,lines,holes,feature:'shaft'}
   }
   if(!segments.length&&holes.length) {

@@ -5,7 +5,7 @@ import { download } from '../platform/dom'
 import { Drawing,fmt } from './Drawing'
 import { Workholding,HoleEditor } from './SetupEditor'
 import { changedFields,openProcess,saveProcess,type Change } from './process'
-import { defaults,drillExample,planeExample,example,featureOptions,importModel,type Model,type Part,type Setup } from './model'
+import { defaults,drillExample,planeExample,traceExample,example,featureOptions,importModel,type Model,type Part,type Setup } from './model'
 import { post,teachingJob } from './post'
 import { preflight,reread,type Preview,type Review } from './verify'
 import './cam.css'
@@ -22,20 +22,23 @@ function Metrics({plan,review}:{plan:Preview;review:Review|null}) {
   const actual=review?.actual
   return <>
     <table className="cam-results"><thead><tr><th>尺寸 · mm</th><th>目标</th><th>计划去料</th><th>文件回读</th></tr></thead>
-      <tbody>{target.rectangle&&<tr><td>{target.feature==='face'?'平面深度':target.feature==='contour'?'轮廓深度':'型腔深度'}</td><td>{fmt(target.size)}</td><td>{depthRange(calculated.samples)}</td><td>{actual?depthRange(actual.samples):'—'}</td></tr>}
-      {(!mill||target.feature==='slot')&&(['size','span'] as const).map((k,i)=><tr key={k}>
+      <tbody>{target.feature==='facing'&&<tr><td>端面中心去量</td><td>{fmt(target.size)}</td><td>{fmt(calculated.size)}</td><td>{actual?fmt(actual.size):'—'}</td></tr>}
+      {(target.rectangle||target.trace)&&<tr><td>{target.trace?'沿线深度':target.feature==='face'?'平面深度':target.feature==='contour'?'轮廓深度':'型腔深度'}</td><td>{fmt(target.size)}</td><td>{depthRange(calculated.samples)}</td><td>{actual?depthRange(actual.samples):'—'}</td></tr>}
+      {(target.feature==='shaft'||target.feature==='slot')&&(['size','span'] as const).map((k,i)=><tr key={k}>
         <td>{(mill?['槽深','槽宽']:['直径','肩位'])[i]}</td><td>{fmt(target[k])}</td>
         <td>{fmt(calculated[k])}</td><td>{actual?fmt(actual[k]):'—'}</td></tr>)}
-        {calculated.allowance!==null&&<tr><td>粗铣底余量</td><td>{fmt(plan.setup.fixture.allowance)}</td>
+        {calculated.allowance!==null&&<tr><td>{mill?'粗铣底余量':'粗车端面余量'}</td><td>{fmt(mill?plan.setup.fixture.allowance:0.2)}</td>
           <td>{fmt(calculated.allowance)}</td><td>{actual?.allowance??'—'}</td></tr>}
         {target.holes.map((h,i)=><tr key={h.id}><td>{h.id} 孔深</td><td>{h.depth}</td>
           <td>{calculated.holes[i]?.depth}</td><td>{actual?actual.holes[i]?.depth??'越界':'—'}</td></tr>)}
       </tbody>
     </table>
-    <p>采样间距 {fmt(calculated.resolution)} mm · {target.rectangle?
+    <p>采样间距 {fmt(calculated.resolution)} mm · {target.trace?'每段 5 点，共 '+String(calculated.samples.length)+' 点（含共用端点）':target.feature==='facing'?'取中心线连续去料深度':target.rectangle?
       target.feature==='face'?'平面中心及四角':target.feature==='contour'?'轮廓四角及四边中点':'型腔中心、四角及四边中点':
       mill?target.span?'板料中央截面及槽底 9 点':'逐孔检查孔心与孔底':'直径取距右端 12.5 mm 截面'}</p>
-    {target.rectangle&&actual&&Math.min(...actual.samples)!==Math.max(...actual.samples)&&
+    {calculated.traceCheck&&<p>逐层核对 {calculated.traceCheck.sections} 段、{calculated.traceCheck.vertices} 个插补点 · 模拟最大弦高 {calculated.traceCheck.maxChordError} mm</p>}
+    {actual?.sloped&&<p className="cam-warn">端面进给时 Z 发生变化，中心去量不能代表整个平面。</p>}
+    {(target.rectangle||target.trace)&&actual&&Math.min(...actual.samples)!==Math.max(...actual.samples)&&
       <p className="cam-warn">深度不一致 · {actual.samples.filter(v=>Math.abs(v-calculated.size)>0.0001).length} / {actual.samples.length} 个测点偏离计划</p>}
     {calculated.protectCentre&&<p>轮廓中心保留原料 · 中心去料 {fmt(actual?.centreDepth??calculated.centreDepth)} mm</p>}
     {review&&<section className={review.consistent?'cam-match':'cam-diff'} data-testid="cam-result">
@@ -78,9 +81,11 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
   const choices=model?featureOptions(model,setup):[]
   const selected=active||(circles[0]?'H'+String(circles[0].line):'')
   const isRectangle=choices.some(o=>o.value==='contour')
-  const unconfirmed=isRectangle&&(setup.feature==='auto'||!choices.some(o=>o.value===setup.feature))
+  const trace=choices.some(o=>o.value==='trace')
+  const facing=!mill&&setup.feature==='facing'
+  const unconfirmed=(isRectangle||trace)&&(setup.feature==='auto'||!choices.some(o=>o.value===setup.feature))
   const slot=choices.some(o=>o.value==='slot')
-  const title=!mill?'阶梯轴':unconfirmed?'矩形待确认':isRectangle?
+  const title=facing?'车削右端面':!mill?'阶梯轴':trace?unconfirmed?'刀心线待确认':'自由轮廓沿线铣':unconfirmed?'矩形待确认':isRectangle?
     choices.find(o=>o.value===setup.feature)?.label??'请重选特征':
     slot?circles.length?'通槽与钻孔':'开口槽':circles.length?'钻孔':'待识别'
   const pickFeature=(feature:Setup['feature'])=>{
@@ -196,8 +201,8 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
     onOpen({kind:'project',program:{name:'CAM-'+review.name,path:'',text:review.text},
       project:structuredClone(ex.project),projectPath:'',copy:{source:review.name,projectSource:ex.id}})
   }
-  const numeric=(key:'zeroX'|'zeroY'|'depth',label:string)=><label>{label}
-    <input type="number" step="0.001" value={Number.isFinite(setup[key])?setup[key]:''}
+  const numeric=(key:'zeroX'|'zeroY'|'depth'|'faceDepth',label:string)=><label>{label}
+    <input type="number" step={key==='faceDepth'?'0.1':'0.001'} value={Number.isFinite(setup[key]??1)?setup[key]??1:''}
       onChange={e=>change({...setup,[key]:e.target.valueAsNumber})}/></label>
   return <>
     <button className="btn tiny cam-launch" onClick={()=>{
@@ -205,7 +210,7 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
       modal.current?.showModal()
     }}>CAD / CAM</button>
     <dialog className="cam" ref={modal} aria-label="CAD / CAM 教学工坊" onCancel={e=>{if(busy)e.preventDefault()}}>
-      <div className="cam-head"><strong>CAD / CAM 教学工坊</strong><span>V0.7 P4 · 仅限离线教学，禁止实机使用</span>
+      <div className="cam-head"><strong>CAD / CAM 教学工坊</strong><span>V0.7 P5 · 仅限离线教学，禁止实机使用</span>
         <button className="btn" disabled={busy} onClick={()=>modal.current?.close()}>返回工作台</button></div>
       <fieldset disabled={busy} className="cam-body">
         <div className="cam-bar">
@@ -217,6 +222,7 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
           <button className="btn" onClick={()=>choose('M01')}>M01 通槽样图</button>
           <button className="btn" onClick={()=>choose('M01',true)}>M01 孔槽板</button>
           <button className="btn" onClick={()=>choose('M01',false,true)}>M01 平面样图</button>
+          <button className="btn" onClick={()=>{change(defaults('M01'),true);setModel(traceExample())}}>M01 自由轮廓样图</button>
           <button className="btn" onClick={()=>choose('L01')}>L01 阶梯轴样图</button>
           <button className="btn" onClick={()=>recipe.current?.click()}>打开工程</button>
           <button className="btn" disabled={model?.kind!=='drawing'} onClick={saveRecipe}>保存工程</button>
@@ -235,13 +241,15 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
             <label>教学模板<select aria-label="教学模板" value={setup.part} onChange={e=>change({...defaults(e.target.value==='M01'?'M01':'L01'),unit:setup.unit})}>
               <option value="M01">M01 · 板件铣削与钻孔</option><option value="L01">L01 · 阶梯轴</option>
             </select></label>
-            {mill&&choices.length>0&&<label>加工特征<select aria-label="加工特征" value={setup.feature} onChange={e=>pickFeature(e.target.value as Setup['feature'])}>
+            {choices.length>0&&<label>加工特征<select aria-label="加工特征" value={setup.feature} onChange={e=>pickFeature(e.target.value as Setup['feature'])}>
               {choices.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
             </select></label>}
             {mill?<Workholding {...edit}/>:<p>卡盘 Ø40 × 80 mm 棒料，夹持 15 mm。G54 右端中心。三段上母线，横轴 Z、纵轴半径。</p>}
             <div className="cam-pair">{numeric('zeroX','原点 '+(mill?'X':'Z')+' / mm')}{numeric('zeroY','原点 '+(mill?'Y':'R')+' / mm')}</div>
             <label className="cam-flip"><input type="checkbox" checked={setup.mirror} onChange={e=>change({...setup,mirror:e.target.checked})}/>水平镜像</label>
-            {isRectangle&&<div className="cam-pair">
+            {facing&&<>{numeric('faceDepth','端面去量 / mm')}<p>0.3～3 mm，步长 0.1 mm。独立从棒料右端粗车，留 0.2 mm 精车。</p></>}
+            {trace&&<p>图线是 T7 刀心轨迹，无刀具半径补偿。距板边至少 4 mm。</p>}
+            {(isRectangle||trace)&&<div className="cam-pair">
               {numeric('depth','加工深度 / mm')}<label>平底立铣刀<input value="T7 · Ø8" readOnly/></label>
             </div>}
             {slot&&<div className="cam-pair">{numeric('depth','槽深 / mm')}<label>精铣刀<select aria-label="精铣刀" value={setup.tool} onChange={e=>change({...setup,tool:Number(e.target.value)})}>
@@ -253,22 +261,24 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
             <button className="btn primary" disabled={!setup.unit||model?.kind!=='drawing'||unconfirmed} onClick={generate}>生成并模拟</button>
           </div>
           <div className="cam-center">
-            {isRectangle&&<div className="cam-tree cam-pick">
+            {(isRectangle||trace||(!mill&&choices.length>0))&&<div className="cam-tree cam-pick">
               {choices.slice(1).map(option=><button key={option.value} className="btn tiny" aria-pressed={option.value===setup.feature}
                 onClick={()=>pickFeature(option.value)}>{option.label}</button>)}
-              <span>点边选轮廓，点内部选型腔</span>
+              <span>{trace?'点直线或圆弧确认刀心线':mill?'点边选轮廓，点内部选型腔':'点上母线选截面，点毛坯右边选端面'}</span>
             </div>}
-            {model?<Drawing pickFeature={pickFeature} region={isRectangle?'rectangle':slot?'slot':null} key={model.name} model={model} active={selected} focus={focus} setup={setup} cut={review?.actual??plan?.calculated}/>:<p>请选择模型或样图。</p>}
+            {model?<Drawing pickFeature={pickFeature} region={!mill?'turn':trace?'trace':isRectangle?'rectangle':slot?'slot':null} key={model.name} model={model} active={selected} focus={focus} setup={setup} cut={review?.actual??plan?.calculated}/>:<p>请选择模型或样图。</p>}
             {model&&<HoleEditor {...edit} active={selected} focus={focus} setup={setup} model={model} plan={plan} review={review}/>}
             {model?.kind==='mesh'?<p>三维导入仅供几何检查，尚未启用自动加工。</p>:
               plan?<Metrics plan={plan} review={review}/>:<p>确认单位后显示毛坯与图元的相对位置。调整装夹或更换模型会使原刀路失效。</p>}
           </div>
           <div className="cam-output">
             <b>03 {model?.kind==='mesh'?'三维模型检查':title+' · '+(review?'磁盘回读':'刀路计划')}</b>
-            {plan?<><div>{plan.target.rectangle?
+            {plan?<><div>{facing?'T1 端面粗车 → T2 端面精车':plan.target.trace?'T7 沿线分层粗铣 → 精铣':plan.target.rectangle?
               plan.target.feature==='face'?'T7 平面栅格粗铣':plan.target.feature==='contour'?'T7 轮廓分层粗铣 → 精铣':'T7 型腔分层清底 → 修边精铣':
               mill?[...(plan.levels.length?['T7 分层粗铣','T2 双侧精铣']:[]),...(plan.drills.length?['T4 钻孔']:[])].join(' → '):'T1 外圆粗车 → T2 外圆精车'}</div>
-              <p>{mill?plan.target.feature==='face'?'平面栅格深度 '+plan.levels.join(' / ')+' mm，边界内缩 4 mm':plan.target.feature==='contour'?'矩形轮廓深度 '+plan.levels.join(' / ')+' mm，刀心内缩 4 mm，沿四边闭合':plan.target.feature==='pocket'?'矩形型腔深度 '+plan.levels.join(' / ')+' mm，每层栅格清底后沿四边修整':plan.levels.length?'粗铣深度 '+plan.levels.join(' / ')+' mm，底余量 '+fmt(setup.fixture.allowance)+' mm':'按图元顺序逐孔钻削':'G71 粗车、G70 精车，共用 N10～N20 轮廓'}</p>
+              <p>{facing?'端面去量 '+plan.levels.join(' / ')+' mm，沿半径进给至中心':plan.target.trace?
+                String(plan.target.trace.length)+' 段刀心线，含 '+String(plan.target.trace.filter(e=>e.center).length)+' 段圆弧，深度 '+plan.levels.join(' / ')+' mm':
+                mill?plan.target.feature==='face'?'平面栅格深度 '+plan.levels.join(' / ')+' mm，边界内缩 4 mm':plan.target.feature==='contour'?'矩形轮廓深度 '+plan.levels.join(' / ')+' mm，刀心内缩 4 mm，沿四边闭合':plan.target.feature==='pocket'?'矩形型腔深度 '+plan.levels.join(' / ')+' mm，每层栅格清底后沿四边修整':plan.levels.length?'粗铣深度 '+plan.levels.join(' / ')+' mm，底余量 '+fmt(setup.fixture.allowance)+' mm':'按图元顺序逐孔钻削':'G71 粗车、G70 精车，共用 N10～N20 轮廓'}</p>
               {plan.drills.length>0&&<div className="cam-tree">{plan.target.holes.map((h,i)=>
                 <button key={h.id} className="btn tiny" aria-pressed={h.id===selected} onClick={()=>{
                   focus(h.id)
@@ -278,7 +288,7 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
               <div ref={code} className="cam-code" tabIndex={0}>{(review?.text??plan.text).split(/\r?\n/).map((line,i)=>
                 <div key={i} title={plan.sourceMap[i]?.operation} className={review?.changes.some(c=>c.line===i+1)?'changed':''}><span>{i+1}</span>{line}</div>)}</div>
               <p>{plan.post} · {plan.precision}<br/>原始 SHA-256 {plan.hash.slice(0,16)}…</p>
-            </>:model?.kind==='mesh'?<p>已检查三角面退化、边连接和方向。未验证整个模型的自相交。</p>:unconfirmed?<p className="cam-warn">同一矩形可以加工成平面、内轮廓或型腔。请点选图形或选择加工特征后再生成。</p>:<p>从图元提取{mill?(isRectangle?'封闭矩形特征':'开口槽和孔组'):'直径和肩位'}，再用既有教学机、刀库和毛坯模拟。无模板或刀具不匹配时停止输出。</p>}
+            </>:model?.kind==='mesh'?<p>已检查三角面退化、边连接和方向。未验证整个模型的自相交。</p>:trace?<p className="cam-warn">沿原图线分层铣削。{unconfirmed?'请点选图线或选择加工特征，确认使用刀心轨迹。':'生成前请复核装夹和深度。'}</p>:facing?<p>单独加工毛坯右端面。切换截面工序后将重新从初始毛坯模拟。</p>:unconfirmed?<p className="cam-warn">同一矩形可以加工成平面、内轮廓或型腔。请点选图形或选择加工特征后再生成。</p>:<p>从图元提取{mill?(isRectangle?'封闭矩形特征':'开口槽和孔组'):'直径和肩位'}，再用既有教学机、刀库和毛坯模拟。无模板或刀具不匹配时停止输出。</p>}
             <div className="cam-actions">
               <button className="btn" disabled={!plan} onClick={save}>导出 NC</button>
               <button className="btn" disabled={!saved} onClick={()=>read.current?.click()}>回读 NC</button>

@@ -4,6 +4,8 @@ import { centreSlot, studyMill, surfacePoint } from '@core/training/millStudy'
 import { simulationInput } from '../simulationInput'
 import { teachingJob, type Plan } from './post'
 import {holeRecords} from '@core/training/millCycles'
+import {measureFace} from './turning'
+import {pointAt} from './trace'
 import {frame,inMaterial} from './fixture'
 
 const clean=(x:number)=>Number(x.toFixed(6))
@@ -11,6 +13,37 @@ const clean=(x:number)=>Number(x.toFixed(6))
 export async function digest(data:ArrayBuffer) {
   const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256', data))
   return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
+}
+
+// Compare the interpolator's vertices against the analytic DXF separately
+// for every pass, including rough cuts that a later pass may overwrite.
+function checkTrace(plan:Plan,feeds:{line:number;path:number[][]}[]) {
+  const edges=plan.target.trace
+  if(!edges?.length)throw Error('缺少刀心线。')
+  let sections=0,vertices=0,maxChordError=0
+  for(const {line,path} of feeds){
+    const dxfLine=plan.sourceMap[line-1]?.dxfLine
+    if(dxfLine===undefined)continue
+    const e=edges[sections%edges.length]
+    const n=path.length-1
+    const error=()=>Error('L'+String(line)+' · 与 DXF 第 '+String(dxfLine)+' 行刀心线不符。')
+    if(!e||e.line!==dxfLine||n<(e.center?4:1))throw error()
+    path.forEach(([x,y],i)=>{
+      const expected=pointAt(e,i/n)
+      if(x===undefined||y===undefined||!(Math.hypot(x-expected.x,y-expected.y)<1e-6))throw error()
+      const prev=path[i-1]
+      if(!prev||!e.center)return
+      const mid=pointAt(e,(i-0.5)/n)
+      const sag=Math.hypot((x+(prev[0]??NaN))/2-mid.x,(y+(prev[1]??NaN))/2-mid.y)
+      // For radius <= 50 mm, a 3-degree chord has sagitta < 0.018 mm.
+      if(!(sag<0.018))throw error()
+      maxChordError=Math.max(sag,maxChordError)
+    })
+    vertices+=path.length
+    sections++
+  }
+  if(sections!==edges.length*plan.levels.length)throw Error('刀心线层数或段数不符。')
+  return {sections,vertices,maxChordError:clean(maxChordError)}
 }
 
 // The replay process reconstructs the bundled setup and stock from scratch.
@@ -33,6 +66,16 @@ function replay(text:string,plan:Plan) {
     const zero=workZero(workOffsets,stock.workOffset??'G54',true)
     const issue=checkLathe(machine,setup,moves,zero,text.split(/\r?\n/))
     const profile=latheProfile(stock,zero,moves,moves.length-1)
+    if(target.feature==='facing'){
+      const faceDepth=measureFace(profile.radii,profile.cell)
+      const finish=moves.findIndex(m=>m.state.tool===2&&m.kind==='feed')
+      if(finish<1)throw Error('缺少端面精车段。')
+      const rough=latheProfile(stock,zero,moves,finish-1)
+      const roughDepth=measureFace(rough.radii,rough.cell)
+      const sloped=feeds.some(feed=>feed.path.some(([z])=>Math.abs((z??feed.z)-feed.z)>1e-6))
+      return {faceDepth,roughDepth,sloped,size:faceDepth,span:0,resolution:profile.cell,issue,feeds,
+        samples:[faceDepth],holes:[],allowance:clean(target.size-roughDepth)}
+    }
     const probe=sampleDiameter(profile,12.5)
     const span=shoulder(profile,target.span)
     if(!probe||span===null)throw Error('回读无法在目标附近测得轴肩或直径。')
@@ -53,6 +96,23 @@ function replay(text:string,plan:Plan) {
       entry:inMaterial(fixture,x,y,0),bottom:depth===null?null:inMaterial(fixture,x,y,-depth)}
   })
   if(target.feature==='holes')return {size:0,span:0,resolution:h.cell,issue,feeds,samples:[],holes,allowance:null}
+  if(target.trace){
+    const traceCheck=checkTrace(plan,feeds)
+    const finish=moves.findIndex(m=>m.kind==='feed'&&plan.sourceMap[m.line]?.operation.includes('精铣'))
+    if(finish<1)throw Error('未找到沿线精铣工序。')
+    const rough=studyMill(mill,moves,{last:finish-1})
+    if(rough.incomplete)throw Error('沿线粗铣模拟不完整。')
+    const points=target.trace.flatMap(e=>[0,0.25,0.5,0.75,1].map(t=>pointAt(e,t)))
+    const measure=(field:typeof h)=>points.map(({x,y})=>{
+      const sample=surfacePoint(field,x,y)
+      if(!sample)throw Error('沿线测点超出毛坯。')
+      return clean(field.top-sample[2])
+    })
+    const samples=measure(h),roughSamples=measure(rough.h)
+    const allowances=roughSamples.map(z=>clean(target.size-z))
+    const allowance=allowances.find(a=>a!==fixture.allowance)??allowances[0]??null
+    return {size:samples[0]??0,span:0,resolution:h.cell,issue,feeds,samples,holes,allowance,roughSamples,traceCheck}
+  }
   if(target.rectangle){
     const rect=target.rectangle
     const centre:[number,number]=[cx+(rect.minX+rect.maxX)/2,cy+(rect.minY+rect.maxY)/2]
@@ -99,6 +159,9 @@ function replay(text:string,plan:Plan) {
 }
 
 function conforms({target,setup}:Plan,actual:ReturnType<typeof replay>) {
+  if(target.feature==='facing')return !actual.issue&&!actual.sloped&&actual.faceDepth===target.size&&actual.allowance===0.2
+  if(target.trace)return !actual.issue&&actual.samples.length===5*target.trace.length&&
+    actual.samples.every(v=>Math.abs(v-target.size)<0.0001)&&actual.allowance===setup.fixture.allowance
   if(target.rectangle){
     const expected=target.feature==='face'?target.size-setup.fixture.allowance:target.size
     return !actual.issue&&actual.samples.length===(target.feature==='face'?5:target.feature==='contour'?8:9)&&
@@ -131,7 +194,10 @@ function changedBlocks(plan:Plan,text:string) {
   for(const {line,block,operation} of plan.sourceMap) {
     const value=lines[line-1]
     if(block===value)continue
-    const cut=operation.startsWith('T4 钻孔 H')&&block.startsWith('G0 X')?
+    const cut=plan.target.feature==='facing'&&block.startsWith('G01 X0.000 ')?
+      /^G01 X0\.000 Z-[0-3]\.[0-9]00 F0\.1;$/:
+      plan.target.trace&&block.startsWith('G01 Z')?/^G01 Z-[0-8]\.\d{3} F420\.000$/:
+      operation.startsWith('T4 钻孔 H')&&block.startsWith('G0 X')?
       /^G0 X-?\d{1,3}\.\d{0,3} Y-?\d{1,3}\.\d{0,3}$/:
       operation.startsWith('T4 钻孔 H')&&block.startsWith('G99 G83 ')?
       /^G99 G83 Z-\d{1,2}\.\d{0,3} R2\. Q5\. F220\.$/:
@@ -141,7 +207,10 @@ function changedBlocks(plan:Plan,text:string) {
           /^G01 X-?\d{1,3}\.\d{0,3} Y-?\d{1,3}\.\d{0,3}$/:
       plan.target.part==='M01'?/^G1 Z-(\d{1,2}(?:\.\d{0,3})?) F180\.$/:
       block.startsWith('N10 ')?/^N10 G00 X(\d{1,2}(?:\.\d{0,3})?);$/:/^G01 Z-(\d{1,2}(?:\.\d{0,3})?) F0\.1;$/
-    if(value===undefined||!cut.test(block)||!cut.test(value))
+    const z=Number(value?.split('Z-')[1]?.split(' ')[0])
+    if(value===undefined||!cut.test(block)||!cut.test(value)||
+        (plan.target.feature==='facing'&&!(z>0&&z<=3))||
+        (plan.target.trace&&!(z>0&&z<=8)))
       throw Error('L'+String(line)+' · '+operation+' 超出可回读模板，已拒绝。')
     changes.push({line,operation,before:block,after:value})
   }
@@ -157,8 +226,8 @@ export async function reread(plan:Preview,file:File) {
   const changes=changedBlocks(plan,text)
   const actual=replay(text,plan)
   // Sparse probes alone can miss a shortened edge or a rough cut later overwritten.
-  const pathChanged=!!plan.target.rectangle&&changes.some(({before,after})=>{
-    const coords=(s:string)=>s.split(' ').slice(1).map(word=>Number(word.slice(1)))
+  const pathChanged=(!!plan.target.rectangle||!!plan.target.trace||plan.target.feature==='facing')&&changes.some(({before,after})=>{
+    const coords=(s:string)=>s.split(' ').slice(1).map(word=>Number(word.slice(1).replace(/;$/,'')))
     const values=coords(after)
     return coords(before).some((v,i)=>v!==values[i])
   })

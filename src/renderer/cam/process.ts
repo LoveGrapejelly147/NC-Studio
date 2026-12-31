@@ -15,7 +15,8 @@ const content=z.strictObject({
     part:z.enum(['M01','L01']),unit:z.enum(['mm','inch']).nullable(),
     zeroX:offset,zeroY:offset,mirror:z.boolean(),depth:offset,
     tool:z.union([z.literal(1),z.literal(2)]),post:z.enum(['teaching','unavailable']),
-    feature:z.enum(['auto','slot','holes','face','contour','pocket']).optional(),
+    feature:z.enum(['auto','slot','holes','face','contour','pocket','shaft','facing','trace']).optional(),
+    faceDepth:offset.optional(),
     fixture:fixtureSchema
   }),revision,history:z.array(change).max(80)
 })
