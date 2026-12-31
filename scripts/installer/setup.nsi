@@ -15,10 +15,10 @@ ManifestDPIAware true
 !include "x64.nsh"
 !include "work\payload.nsh"
 
-Name "数控实训室 NC Studio 0.7.0"
+Name "数控实训室 NC Studio 0.7.0 P7 预览版"
 OutFile "${SETUP_EXE}"
 InstallDir "$EXEDIR\NC-Studio-0.7.0"
-BrandingText "NC Studio 0.7.0  |  GPL-3.0-or-later"
+BrandingText "NC Studio 0.7.0 P7  |  GPL-3.0-or-later"
 VIProductVersion 0.7.0.0
 VIAddVersionKey /LANG=2052 "ProductName" "数控实训室"
 VIAddVersionKey /LANG=2052 "ProductVersion" "0.7.0"

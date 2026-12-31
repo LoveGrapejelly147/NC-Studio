@@ -1,0 +1,5 @@
+# The teaching fixtures are also embedded verbatim via Vite ?raw.
+# Keep their line boundaries and the offline lab template stable across Windows checkouts.
+examples/cam/** text eol=lf
+scripts/cam-lab/** text eol=lf
+docs/THIRD-PARTY-NOTICES.txt text eol=lf

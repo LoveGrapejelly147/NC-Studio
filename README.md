@@ -1,32 +1,41 @@
-# NC-Studio 数控实训室 · V0.7.0 开发预览 P2
+# NC-Studio 数控实训室 · V0.7.0 P7 开发预览
 
-在 [CAD / CAM 教学工坊](docs/V0.7-简体中文.md) 中可以翻面换基准，按孔径和孔深分组，保存车铣工艺工程并从磁盘重读 NC。保留 V0.6.2 的暂停与续播修订。下方公开下载仍对应 V0.6.1。新预览请在独立目录按 [构建脚本](build-win.ps1) 生成，详见[版本记录](CHANGELOG.md)。
+在 Windows 上离线练习车削和铣削。导入 DXF 后，可选择特征、安排工序、模拟去料，再从磁盘回读 NC。P7 支持同一块板绕 X 翻面一次，可以逐孔查看两面加工后剩下的壁厚。
 
-在 Windows 11 上离线练习 G 代码、车削与铣削。可以逐刀回放加工过程，点击工件查找程序行，或在副本中比较控制器配置。
+**仅限离线教学，禁止实机使用。** P7 为未签名的预发布版本。整版验收、独立无 Node.js 环境验证与教师试课尚未完成。[上一稳定版 V0.6.1](https://github.com/LoveGrapejelly147/NC-Studio/releases/tag/v0.6.1) 仍可下载。
 
-**[下载中文安装包](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/NC-Studio-0.6.1-win-x64-setup.exe)** · **[下载免安装 ZIP](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/NC-Studio-0.6.1-win-x64-zh-CN-portable.zip)** · [全部发布文件](https://github.com/LoveGrapejelly147/NC-Studio/releases/tag/v0.6.1)
+**[下载中文安装包](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.7.0-p7/NC-Studio-0.7.0-P7-win-x64-setup.exe)** · **[下载免安装 ZIP](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.7.0-p7/NC-Studio-0.7.0-P7-win-x64-zh-CN-portable.zip)** · [教学样件与离线对照页](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.7.0-p7/NC-Studio-0.7.0-P7-CAM.zip) · [全部预发布文件](https://github.com/LoveGrapejelly147/NC-Studio/releases/tag/v0.7.0-p7)
 
-[简体中文操作说明](docs/V0.6-简体中文.md) · [兼容矩阵](docs/V0.6-兼容矩阵.csv) · [资料核验](docs/V0.6-资料核验.md) · [历史版本](https://github.com/LoveGrapejelly147/NC-Studio/releases) · [反馈问题](https://github.com/LoveGrapejelly147/NC-Studio/issues)
+[CAD / CAM 操作说明](docs/V0.7-简体中文.md) · [复核样件](scripts/cam-lab/README.md) · [课堂说明](docs/V0.6-简体中文.md) · [兼容矩阵](docs/V0.6-兼容矩阵.csv) · [资料核验](docs/V0.6-资料核验.md) · [历史版本](https://github.com/LoveGrapejelly147/NC-Studio/releases) · [反馈问题](https://github.com/LoveGrapejelly147/NC-Studio/issues)
 
-![O1002 螺纹轴的三维工件、NC 源码和第 13 刀的加工参数](docs/screenshots/o1002-pass-13.png)
+![双面余壁与钻孔工序的磁盘回读结果](docs/screenshots/cam-p7-walls.png)
+
+## 试做一块双面孔槽板
+
+1. 打开 **CAD / CAM → M01 孔槽板**，原图单位选毫米，确认 T4，生成、导出并回读首面 NC。
+2. 点 **保留实测并翻面**，把 G54 改为顶面左下。保留 H47 深度 6，依次设 H59、H71、H83 深度为 13.999、8、10 mm，重新确认 T4。
+3. 生成后点 **首次贯通**。在第七阶段，H71 恰好接通。第八阶段，H83 的两侧切深合计超过板厚 2 mm，重叠去量只计算一次。查看 **定位最薄壁**，H59 的教学网格余壁为 0.001 mm。
+4. 两次装夹各自生成一份 NC。重开双面工程后要重新选择首面文件核对摘要。也可将教学样件 ZIP 完整解压，直接打开双面余壁.html 或去料对照.html。
 
 ## 安装与升级
 
 | Windows 11 x64 简体中文版 | 使用方法 |
 | --- | --- |
-| [安装程序](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/NC-Studio-0.6.1-win-x64-setup.exe) | 打开向导，选择简体中文和新的可写目录。已有目录会提示另选路径。安装后打开目录中的 `数控实训室.exe`。 |
-| [免安装版](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/NC-Studio-0.6.1-win-x64-zh-CN-portable.zip) | 解压整个 ZIP，再双击 `免安装版\数控实训室.exe`。不要单独移动主程序。 |
+| [安装程序](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.7.0-p7/NC-Studio-0.7.0-P7-win-x64-setup.exe) | 打开向导，选择简体中文和新的可写目录。已有目录会提示另选路径。安装后打开目录中的 `数控实训室.exe`。 |
+| [免安装版](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.7.0-p7/NC-Studio-0.7.0-P7-win-x64-zh-CN-portable.zip) | 解压整个 ZIP，再双击 `数控实训室.exe`。不要单独移动主程序。 |
 
-两个 Windows 包均未签名。下载后，在文件所在目录用 PowerShell 核对 [SHA-256 清单](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/SHA256SUMS.txt)。只需执行与你所下载文件对应的一行。
+两个 Windows 包均未签名。下载后，在文件所在目录用 PowerShell 核对 [SHA-256 清单](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.7.0-p7/SHA256SUMS.txt)。只需执行与你所下载文件对应的一行。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\NC-Studio-0.6.1-win-x64-setup.exe
-Get-FileHash -Algorithm SHA256 .\NC-Studio-0.6.1-win-x64-zh-CN-portable.zip
+Get-FileHash -Algorithm SHA256 .\NC-Studio-0.7.0-P7-win-x64-setup.exe
+Get-FileHash -Algorithm SHA256 .\NC-Studio-0.7.0-P7-win-x64-zh-CN-portable.zip
 ```
 
-从 [V0.5.0](https://github.com/LoveGrapejelly147/NC-Studio/releases/tag/v0.5.0) 升级时，先备份工程和关联的 `.nc` 文件，导出题包与答卷。安装版和免安装版默认共用当前 Windows 账户的设置、历史和恢复数据。请为新版另选目录。
+从旧版本升级时，先备份工程和关联的 `.nc` 文件，导出题包与答卷。安装版和免安装版默认共用当前 Windows 账户的设置、历史和恢复数据。请为新版另选目录。
 
-## 试用 V0.6.1
+## 车削与课堂功能
+
+![O1002 螺纹轴及第 13 刀加工参数](docs/screenshots/o1002-pass-13.png)
 
 ### 追溯 O1002 螺纹轴
 
@@ -74,9 +83,9 @@ pwsh -File .\build-win.ps1
 
 脚本按锁文件安装依赖，执行类型检查、ESLint 和 Vitest，在 `dist` 生成 Windows 安装包。已有同名文件时请先归档。开发调试用 `npm run dev`，复核覆盖率用 `npm run test:coverage`。
 
-V0.6.1 发布源码通过 668 项自动化测试。Windows 两种发行包合计经过 17 组桌面回归，安装程序另通过 14 项安装检查和 10 种路径场景。独立断网且未安装 Node.js 的 Windows 11 净机测试和教师试课仍待完成。
+P7 本地通过 1,009 项自动化测试，另以 42 个样件报告复核 229 个去料阶段。双面网格仅为离散仿真，不能据此判断实际装夹、结构强度或钻尖形状。独立断网且未安装 Node.js 的 Windows 11 净机测试和教师试课仍待完成。
 
-[发布源码 ZIP](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/NC-Studio-0.6.1-source.zip) · [第三方许可](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.6.1/THIRD-PARTY-NOTICES.txt) · [课堂算例](docs/lessons/results.csv)
+[发布源码 ZIP](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.7.0-p7/NC-Studio-0.7.0-P7-source.zip) · [第三方许可](https://github.com/LoveGrapejelly147/NC-Studio/releases/download/v0.7.0-p7/THIRD-PARTY-NOTICES.txt) · [课堂算例](docs/lessons/results.csv)
 
 ## 来源与许可
 

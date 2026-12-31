@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>去料对照 · NC-Studio P7</title>
+<style>
+:root{--bg:#edf1f3;--ink:#102f3c;--slate:#51707b;--line:#d3dee2;--teal:#006e67;--navy:#102736;--light:#c8e1e2;--mono:Consolas,"Cascadia Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit;cursor:pointer;background:#fff;border:1px solid #bfd0d5;border-radius:6px;padding:7px 10px;min-height:34px}
+button{white-space:nowrap;font-weight:600}
+select{max-width:100%;text-overflow:ellipsis}
+button:disabled{opacity:.44;cursor:default}
+button:enabled:hover,select:hover{background:#e4f6f4;border-color:#478c89}
+:focus-visible{outline:3px solid #2586d0;outline-offset:3px}
+a{color:var(--teal);text-underline-offset:4px}
+main,.head{max-width:1420px;margin:auto;padding:0 clamp(14px,2.7vw,43px)}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.head,.row,.bar,.switch,.legend,.buttons,.axis,.volume,.metrics,.values,footer{display:flex;align-items:center;gap:10px}
+.head{min-height:68px;gap:14px}
+.brand{display:flex;align-items:center;gap:9px;font:700 20px/1.2 "Segoe UI",sans-serif;letter-spacing:-.5px}
+.logo{display:block;background:var(--teal);width:34px;height:34px;border-radius:8px;padding:5px}
+h1{font-size:20px;font-weight:600;border-left:1px solid var(--line);padding-left:16px;margin:0}
+.dim,small,footer{color:var(--slate);font-size:13px}
+.badge{font:600 12px var(--mono);letter-spacing:.04em;background:#e0f1ee;border-radius:5px;color:var(--teal);padding:6px 8px}
+.spacer{flex:1}
+.bar{margin:16px 0;justify-content:space-between;gap:16px}
+.select{display:flex;gap:10px;align-items:center;flex:1;min-width:0}
+.select>label{white-space:nowrap;color:#345560;font-weight:600}
+#sample{flex:1;font-weight:600;max-width:530px;min-width:120px;height:41px}
+.switch{gap:3px;border:1px solid var(--line);background:#dce6e8;padding:3px;border-radius:9px}
+.switch button{font-size:14px;background:transparent;border:0;padding:6px 15px;color:#395a64}
+.switch button:hover{background:#f9ffff}
+.switch button[aria-pressed=true]{background:#fff;color:var(--teal);box-shadow:0 1px 4px #142f4220}
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1.45fr) minmax(390px,1fr);align-items:stretch}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.left{display:flex;flex-direction:column;background:var(--navy);color:#e9f6fa;border-color:#102736}
+.left .row{padding:13px 18px;margin:0;border-bottom:1px solid #ffffff1c;font-size:14px}
+.left small,.axis,.legend{color:var(--light);font-size:12px}
+#surface{padding:15px 16px 10px;display:grid;place-items:center;background:radial-gradient(ellipse at 45% 40%,#263f4e80,transparent 72%);flex:1}
+#area{max-width:100%;width:min(100%,calc(53vh * 1.333));position:relative}
+#area.turn{width:min(100%,calc(53vh * 2))}
+#map{width:100%;display:block;cursor:crosshair;outline:1px solid #6e8e9e}
+#map:focus-visible{outline:2px solid #f8bd56}
+#mark{position:absolute;width:13px;height:13px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #15202a,0 0 0 1px #15202a inset;pointer-events:none}
+#mark.turn{width:1.5px;height:100%;border:0;border-radius:0;background:#fff;box-shadow:1px 0 #15202a}
+.axis{justify-content:space-between;font-family:var(--mono);margin:3px 0}
+.legend{justify-content:center;flex-wrap:wrap;gap:5px 17px;padding:3px 10px 13px}
+.legend span:before{content:"";display:inline-block;margin-right:5px;vertical-align:0;width:10px;height:10px;border-radius:2px;background:var(--c)}
+.legend .outline:before{background:none;border:1px dashed #a5c8d5}
+.probe{border-top:1px solid #ffffff24;padding:11px 18px 14px;background:#0b202c}
+.probe .row{margin:0;border:0;padding:0;flex-wrap:wrap}
+.probe button{min-height:0;border:1px solid #577887;color:#e9fbfc;font-size:12px;padding:4px 8px;background:#123342}
+.probe button:enabled:hover{background:#245567}
+.values{display:grid;grid-template-columns:repeat(4,1fr);margin-top:7px;gap:3px}
+.values strong{display:block;font:600 17px var(--mono);padding-top:2px}
+.right{padding:16px 19px;display:flex;flex-direction:column;gap:12px}
+.status{border-radius:6px;color:#08675e;background:#def5ed;padding:8px 11px;font-size:13px;font-weight:600}
+.status.warn{background:#fff0d4;color:#885000}
+.status.danger{background:#ffebe9;color:#a22d28}
+#stage{min-width:10px;flex:1;width:0;font-weight:600;padding-left:7px}
+.nav button{font:600 20px var(--mono);min-width:36px;padding:5px 8px}
+#bars{display:flex;gap:4px}
+#bars button{padding:6px 0;flex:1;min-height:23px;position:relative;background:none;border:0;line-height:1}
+#bars button:after{display:block;content:"";height:7px;border-radius:2px;background:#d9e3e7}
+#bars button.past:after{background:#72bcb2}
+#bars button.diff:after{background:#efaf35}
+#bars button[aria-current=step]:after{outline:2px solid #003c42;outline-offset:1px}
+#bars button:hover:after{background:#006f68}
+.buttons{gap:6px;justify-content:space-between;margin-top:3px}
+.buttons button{font-size:12px;padding:3px 8px;min-height:26px}
+#range{font:13px var(--mono)}
+.metrics{gap:10px}
+.metrics div{flex:1;padding:10px 12px;background:#f3f7f8;border:1px solid #dfebed;border-radius:7px}
+.metrics b{font:700 26px/1 var(--mono);margin:0 5px 0 1px}
+.metrics span{font-size:13px;font-weight:600}
+.metrics small{display:block;margin-top:4px}
+.metrics div:first-child span{color:#965b00}
+.metrics div:last-child span{color:#b53e31}
+.volume{justify-content:space-between;gap:7px}
+.volume b{display:block;font:600 15px var(--mono);margin-top:3px}
+.changes{background:#f4f7f9;padding:10px 12px;border-radius:7px;overflow-wrap:anywhere}
+.changes div+div{margin-top:4px}
+code{font:14px/1.45 var(--mono)}
+code.before{color:#76431e}
+code.after{color:#006258}
+#process,#note{font-size:13px;color:#47636f}
+#process{border-top:1px solid var(--line);padding-top:9px}
+#source{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px}
+#source a{overflow-wrap:anywhere}
+footer{align-items:start;justify-content:space-between;margin:14px 0 26px;gap:10px 24px;flex-wrap:wrap}
+footer p{flex:1;min-width:250px;max-width:810px;margin:0}
+details{min-width:160px;max-width:100%}
+summary{cursor:pointer}
+details code{overflow-wrap:anywhere;display:block;font-size:12px}
+@media(min-width:960px) and (max-height:810px){
+ .head{min-height:54px}.bar{margin:10px 0}.left .row{padding:9px 14px}.probe .row{padding:0}
+ .right{padding:12px 15px;gap:9px}.probe{padding:9px 14px 11px}
+ #surface{padding:8px 16px 4px}#area{width:min(100%,calc(49vh * 1.333))}.legend{padding-bottom:8px}
+}
+@media(max-width:959px){
+ .layout{grid-template-columns:1fr}.bar{flex-direction:column;align-items:stretch;gap:10px}
+ .switch button{flex:1}#sample{max-width:none}.head .dim{display:none}.head{min-height:56px}
+ #area{width:min(100%,640px)}.bar{margin:12px 0}.left .row{flex-wrap:wrap}
+}
+@media(max-width:540px){
+ .head{gap:8px}h1{font-size:17px;padding-left:9px}.brand{font-size:17px}.logo{width:28px;height:28px}
+ .switch button{font-size:13px;padding:6px 2px}.right{padding:12px}.values strong{font-size:13px}
+ .bar .select>label{display:none}.metrics b{font-size:22px}.metrics div{padding:8px}.buttons{flex-wrap:wrap}
+ .probe{padding:9px 12px}.probe small,.axis,small{font-size:11px}.volume b{font-size:13px}.left .row{gap:5px;font-size:13px}
+ .axis{font-size:11px}.nav{gap:5px}.volume{flex-wrap:wrap}.legend{gap:6px 10px}
+}
+</style>
+</head>
+<body>
+<header><div class="head">
+<div class="brand"><svg class="logo" viewBox="0 0 26 26" fill="none" stroke="white" stroke-width="2.2" aria-hidden="true"><path d="M3 4h8v7h4V4h8v18H3z"/><path d="M7 17h12M13 0v6"/></svg>NC-Studio</div>
+<h1>去料对照</h1><span class="badge">V0.7 P7</span><span class="spacer"></span><div class="dim" id="totals"></div>
+</div></header>
+<main>
+<noscript>请在允许本地 JavaScript 的浏览器打开此页。原始数据位于教学样件目录。</noscript>
+<div class="bar">
+<div class="select"><label for="sample">回读样件</label><select id="sample"></select></div>
+<div role="group" aria-label="比较基准和对象" class="switch">
+<button data-mode="diff" aria-pressed="true">计划 → 回读</button><button data-mode="plan" aria-pressed="false">模型 → 计划</button><button data-mode="disk" aria-pressed="false">模型 → 回读</button>
+</div>
+</div>
+<div class="layout">
+<section class="panel left" aria-label="去料分布和网格读数">
+<div class="row"><strong id="field"></strong><span class="spacer"></span><small id="grid"></small></div>
+<div id="surface"><div id="area"><div class="axis"><span id="topL"></span><span id="topR"></span></div>
+<div style="position:relative"><canvas id="map" tabindex="0" aria-label="点选或用方向键移动测点，车削时用左右键"></canvas><span id="mark"></span></div>
+<div class="axis"><span id="botL"></span><span id="botR"></span></div>
+</div></div>
+<div class="legend"><span style="--c:#213d4f">原料</span><span style="--c:#41c6b7">已去除</span><span style="--c:#f4b747">余料</span><span style="--c:#fa715f">过切</span><span class="outline">模型边界</span></div>
+<div class="probe">
+<div class="row"><b id="xy"></b><small id="probeKind"></small><span class="spacer"></span><button id="worst">最大偏差点</button></div>
+<div class="values">
+<div><small>模型</small><strong id="goal"></strong></div><div><small>计划</small><strong id="planned"></strong></div>
+<div><small>回读</small><strong id="read"></strong></div><div><small>所选差值</small><strong id="delta"></strong></div>
+</div></div>
+</section>
+<section class="panel right" aria-label="阶段核对">
+<div id="status" class="status" role="status"></div>
+<div>
+<div class="row nav"><button id="prev" aria-label="上一阶段">‹</button><select id="stage" aria-label="累计加工至"></select><button id="next" aria-label="下一阶段">›</button></div>
+<div id="bars" aria-label="阶段选择，黄色表示计划与回读去料不一致"></div>
+<div class="buttons"><small id="range"></small><span class="spacer"></span><button id="jump">首个差异</button><button id="final">最终阶段</button></div>
+</div>
+<div class="metrics">
+<div><span>余料　<b id="under"></b>点</span><small id="maxUnder"></small></div>
+<div><span>过切　<b id="over"></b>点</span><small id="maxOver"></small></div>
+</div>
+<div class="volume">
+<div><small>计划去料 / mm³</small><b id="va"></b></div>
+<div><small>回读去料 / mm³</small><b id="vb"></b></div>
+<div><small>回读减计划 / mm³</small><b id="vd"></b></div>
+</div>
+<div id="changes" class="changes"></div>
+<div id="process"></div>
+<div id="note"></div>
+<div id="source"><a id="original" href="" download>原始报告</a><a id="nc" href="" download></a></div>
+</section>
+</div>
+<footer><p>点击图面或用方向键选点。图中长度均为 mm，英制 NC 原文保留英寸。黄色阶段条标记计划与回读去料不同的阶段，代码改动按整份报告列出。离线教学记录仅供复核，体积由网格估算。改码与干涉样件仅供仿真，严禁上机。</p>
+<details><summary>文件摘要 · SHA-256</summary><div>计划 NC<code id="hp"></code>回读 NC<code id="hr"></code>报告<code id="ht"></code></div></details>
+</footer>
+</main>
+<script type="application/json" id="records">@@PAYLOAD@@</script>
+<script>
+'use strict'
+const records=JSON.parse(document.getElementById('records').textContent)
+const $=id=>document.getElementById(id)
+const put=(id,text)=>{$(id).textContent=text}
+const fmt=n=>String(Number(n.toFixed(6)))
+const sign=n=>(n>0?'+':'')+fmt(n)
+const nfmt=n=>n.toLocaleString('zh-CN')
+const modes=[...document.querySelectorAll('[data-mode]')]
+const colors=[[33,61,79],[65,198,183],[244,183,71],[250,113,95]]
+const app={mode:'diff',i:0,point:0}
+const scale=1e6
+function add(a,inc){
+ let pos=0
+ for(let k=0;k<inc.data.length;k+=2){
+  const end=pos+inc.data[k],v=inc.data[k+1]
+  if(v===0)pos=end
+  while(pos<end)a[pos++]+=v
+ }
+ if(pos!==a.length)throw Error('网格数据不完整')
+ return a
+}
+function select(id){
+ const d=records.find(item=>item.id===id)??records[0]
+ $('sample').value=d.id
+ const g=d.grid,n=g.nx*g.ny,turn=g.axes==='Z'
+ const count=d.stages.length
+ const first=d.first??d.stages.findIndex(e=>d.feeds.some(line=>line>=e.plan.firstLine&&line<=e.plan.lastLine))
+ Object.assign(app,{d,g,n,turn,first,goal:add(new Uint32Array(n),d.goal)})
+ const unit=d.unit==='inch'?'英制':'公制'
+ const stages=$('stage'),bars=$('bars')
+ stages.replaceChildren();bars.replaceChildren()
+ d.stages.forEach(({plan:s,diff},i)=>{
+  const label=(i+1)+' / '+count+'　'+s.operation
+  stages.add(new Option(label,i))
+  const btn=document.createElement('button')
+  btn.title=label+(diff.first===null?'':'　计划与回读去量不同')
+  btn.setAttribute('aria-label',btn.title)
+  btn.onclick=()=>go(i)
+  bars.append(btn)
+ })
+ $('jump').disabled=first<0
+ put('jump',d.first===null&&d.feeds.length?'首处进给轨迹变化':'首个差异')
+ const status=d.issue?d.issue+'　·　禁止转入仿真副本':d.ok?'计划与回读的程序、刀路和各阶段去料一致':
+ d.first===null?'各阶段去料一致，进给轨迹有变化':
+ '第 '+(d.first+1)+' 阶段起有差异'+(d.stages.at(-1).diff.first===null?'，最终去料一致':'，最终去料仍有差异')
+ put('status',status)
+ $('status').className='status'+(d.issue?' danger':d.ok?'':' warn')
+ put('field',(turn?'L01 车削截面':'M01 板件俯视')+'　·　'+unit+' NC')
+ put('grid',(turn?g.nx:g.nx+' × '+g.ny)+' 点　间距 '+fmt(g.cell)+' mm')
+ $('area').className=turn?'turn':''
+ $('mark').className=turn?'turn':''
+ put('topL',turn?'Ø '+fmt(g.radius*2):'Y '+fmt(g.y0+(g.ny-1)*g.cell))
+ put('topR',turn?'G54　Z →':'G54　X →　Y ↑')
+ put('botL',turn?'Z '+fmt(g.x0-(g.nx-1)*g.cell):'X '+fmt(g.x0)+'　Y '+fmt(g.y0))
+ put('botR',turn?'Z '+fmt(g.x0):'X '+fmt(g.x0+(g.nx-1)*g.cell))
+ put('probeKind',(turn?'径向':'轴向')+'去量 / mm')
+ put('hp',d.planHash);put('hr',d.hash);put('ht',d.reportHash)
+ for(const [id,file] of [['original',d.file],['nc',d.nc]]){
+  $(id).href='./教学样件/'+encodeURIComponent(file)
+  $(id).download=file
+  $(id).title=file
+ }
+ put('nc',d.nc)
+ const changes=$('changes')
+ changes.replaceChildren()
+ function row(label,value,cl=''){
+  const el=document.createElement('div'),code=document.createElement('code')
+  el.textContent=label
+  code.textContent=value;code.className=cl
+  el.append(code);changes.append(el)
+ }
+ for(const item of d.changes){
+  row('改动 L'+item.line+'　',item.operation)
+  row('计划　',item.before,'before')
+  row('回读　',item.after,'after')
+ }
+ if(d.feeds.length)row('进给轨迹变化　',d.feeds.map(l=>'L'+l).join('、'))
+ if(d.ok)row('回读与计划的 NC 字节摘要相同。','')
+ go(first>=0?first:count-1)
+}
+function go(idx){
+ const {d,n,mode}=app
+ const i=Math.max(0,Math.min(idx,d.stages.length-1)),s=d.stages[i]
+ const a=new Uint32Array(n),b=new Uint32Array(n)
+ for(let k=0;k<=i;k++){
+  add(a,d.stages[k].plan.increment);add(b,d.stages[k].disk.increment)
+ }
+ const ref=mode==='diff'?a:app.goal
+ const shown=mode==='plan'?a:b
+ const stats=mode==='diff'?s.diff:s[mode].vsModel
+ const eps=mode==='diff'?0:Math.round(d.tol*scale)
+ Object.assign(app,{i,a,b,ref,shown,stats,eps})
+ $('stage').value=String(i)
+ $('prev').disabled=i===0
+ $('next').disabled=$('final').disabled=i===d.stages.length-1
+ Array.from($('bars').children).forEach((el,j)=>{
+  el.className=d.stages[j].diff.first!==null?'diff':j<=i?'past':''
+  el.setAttribute('aria-current',j===i?'step':'false')
+ })
+ modes.forEach(el=>el.setAttribute('aria-pressed',String(mode===el.dataset.mode)))
+ const p=s.plan
+ put('range','L'+p.firstLine+(p.lastLine===p.firstLine?'':'–L'+p.lastLine))
+ for(const key of ['under','over'])put(key,nfmt(stats[key]))
+ for(const key of ['maxUnder','maxOver'])put(key,'最大 '+fmt(stats[key])+' mm')
+ put('va',p.volumeMm3.toFixed(3))
+ put('vb',s.disk.volumeMm3.toFixed(3))
+ put('vd',sign(s.diff.volumeDeltaMm3))
+ const focus=mode==='plan'?s.plan:s.disk,v=focus.vsProcess
+ const stock=focus.minStock===null?'无新增去料':(focus.minStock===focus.maxStock?fmt(focus.minStock):fmt(focus.minStock)+' ～ '+fmt(focus.maxStock))+' mm'
+ put('process',(mode==='plan'?'计划':'回读')+'本阶段新增去料 '+nfmt(focus.changed)+' 点，新增处余量 '+stock+'。按刀具范围核对，未切到 '+v.under+' 点，超出 '+v.over+' 点，边界敏感 '+v.uncertain+' 点。')
+ put('note',mode==='diff'?'比较同一阶段的累计去量。差值为回读减计划，逐点比较，正值表示多切。':'与理想成品比较，容差 '+fmt(eps/scale)+' mm。粗加工留量、未加工区域和刀具圆角均可能产生差异。')
+ $('worst').disabled=stats.worst===null
+ paint()
+ probe(stats.worst??Math.max(0,shown.findIndex(v=>v>0)))
+}
+function paint(){
+ const {turn,g,ref,shown,goal,eps}=app
+ const w=g.nx,h=turn?Math.round(w*2*g.radius/g.width):g.ny
+ const cv=$('map'),ctx=cv.getContext('2d',{alpha:false})
+ cv.width=w*2;cv.height=h*2
+ const pixels=ctx.createImageData(w,h)
+ const mask=new Uint8Array(w*h)
+ for(let row=0;row<h;row++){
+  const r=turn?Math.abs((row+.5)*2/h-1)*g.radius:0
+  for(let col=0;col<w;col++){
+   const k=turn?w-1-col:(h-1-row)*w+col
+   const a=ref[k],b=shown[k],idx=row*w+col
+   let fill=b-a>eps?3:a-b>eps?2:b>0?1:0
+   if(turn){
+    if(r<g.radius-Math.max(a,b)/scale)fill=0
+    else if(r>=g.radius-Math.min(a,b)/scale)fill=1
+    mask[idx]=Number(r>=g.radius-goal[k]/scale)
+   }else mask[idx]=Number(goal[k]>0)
+   const rgb=colors[fill]
+   const pix=idx*4
+   pixels.data[pix]=rgb[0];pixels.data[pix+1]=rgb[1];pixels.data[pix+2]=rgb[2];pixels.data[pix+3]=255
+  }
+ }
+ const scratch=document.createElement('canvas')
+ scratch.width=w;scratch.height=h
+ scratch.getContext('2d').putImageData(pixels,0,0)
+ ctx.imageSmoothingEnabled=false
+ ctx.scale(2,2);ctx.drawImage(scratch,0,0)
+ ctx.strokeStyle='#b7e0ef15';ctx.lineWidth=turn?1:.42
+ ctx.beginPath()
+ for(let col=0;col<w;col+=Math.max(1,Math.round(10/g.cell))){
+  ctx.moveTo(col+.5,0);ctx.lineTo(col+.5,h)
+ }
+ for(let row=h-1;row>=0;row-=Math.max(1,Math.round(10/g.cell))){
+  ctx.moveTo(0,row+.5);ctx.lineTo(w,row+.5)
+ }
+ ctx.stroke()
+ ctx.fillStyle='#e7f7ffbb'
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const k=j*w+i
+  if(!mask[k]||((i+j)%(turn?10:5))>=(turn?6:3))continue
+  if((i>0&&!mask[k-1])||(i<w-1&&!mask[k+1])||(j>0&&!mask[k-w])||(j<h-1&&!mask[k+w])){
+   ctx.fillRect(i,j,1,1)
+  }
+ }
+}
+function probe(k){
+ const {turn,g,shown,ref,a,b,goal}=app
+ app.point=k
+ const x=k%g.nx,y=Math.floor(k/g.nx)
+ $('mark').style.left=100*((turn?g.nx-x-1:x)+.5)/g.nx+'%'
+ $('mark').style.top=(turn?50:100-(y+.5)*100/g.ny)+'%'
+ put('xy',turn?'Z '+fmt(g.x0-x*g.cell):'X '+fmt(g.x0+x*g.cell)+'　Y '+fmt(g.y0+y*g.cell))
+ put('goal',fmt(goal[k]/scale));put('planned',fmt(a[k]/scale));put('read',fmt(b[k]/scale))
+ const delta=shown[k]-ref[k]
+ put('delta',sign(delta/scale))
+ $('delta').style.color=Math.abs(delta)<=app.eps?'#7de2d6':delta>0?'#ff927e':'#ffca67'
+}
+$('map').onclick=e=>{
+ const rect=e.currentTarget.getBoundingClientRect(),g=app.g
+ const x=Math.max(0,Math.min(g.nx-1,Math.floor((e.clientX-rect.left)/rect.width*g.nx)))
+ const y=Math.max(0,Math.min(g.ny-1,Math.floor((rect.bottom-e.clientY)/rect.height*g.ny)))
+ probe(app.turn?g.nx-1-x:y*g.nx+x)
+}
+$('map').onkeydown=e=>{
+ const {point,g,turn}=app
+ const x=point%g.nx,y=Math.floor(point/g.nx)
+ const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft')
+ const dy=Number(e.key==='ArrowUp')-Number(e.key==='ArrowDown')
+ if(dx===0&&dy===0)return
+ e.preventDefault()
+ probe(Math.max(0,Math.min(g.nx-1,x+dx*(turn?-1:1)))+g.nx*Math.max(0,Math.min(g.ny-1,y+dy)))
+}
+$('prev').onclick=()=>go(app.i-1)
+$('next').onclick=()=>go(app.i+1)
+$('final').onclick=()=>go(app.d.stages.length-1)
+$('jump').onclick=()=>{app.mode='diff';go(app.first)}
+$('worst').onclick=()=>probe(app.stats.worst)
+$('stage').onchange=e=>go(Number(e.target.value))
+modes.forEach(m=>m.onclick=()=>{app.mode=m.dataset.mode;go(app.i)})
+for(const ok of [false,true]){
+ const group=document.createElement('optgroup')
+ const list=records.filter(d=>d.ok===ok)
+ group.label=(ok?'原样回读':'改码反例')+' · '+list.length+' 份'
+ for(const d of list)group.append(new Option(d.label+'　·　'+(d.unit==='inch'?'英制':'公制')+'　·　'+d.nc,d.id))
+ $('sample').append(group)
+}
+put('totals',records.length+' 份报告　/　'+records.reduce((n,r)=>n+r.stages.length,0)+' 个阶段　/　离线教学')
+$('sample').onchange=e=>{app.mode='diff';select(e.target.value)}
+let initial=''
+try{initial=decodeURIComponent(location.hash.slice(1))}catch{}
+select(initial)
+</script>
+</body>
+</html>
