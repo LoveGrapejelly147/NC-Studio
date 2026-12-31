@@ -7,7 +7,9 @@ import {RingEditor} from './RingEditor'
 import {SurfaceView} from './SurfaceView'
 import {methodNames,type RingChoice} from './regions'
 import { Workholding,HoleEditor } from './SetupEditor'
-import { changedFields,openProcess,saveProcess,type Change } from './process'
+import { changedFields,openProcess,saveProcess,captureFirst,type FirstSide,type Change } from './process'
+import {bindFirst,restoreFirst,firstInfo,transfer,transferReport,type Carry} from './transfer'
+import {TransferView} from './TransferView'
 import { defaults,drillExample,planeExample,traceExample,multiExample,selectableRegions,example,featureOptions,importModel,type Model,type Part,type Setup } from './model'
 import { post,teachingJob } from './post'
 import { preflight,reread,exportManifest,type Preview,type Review } from './verify'
@@ -72,6 +74,9 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
   const modal=useRef<HTMLDialogElement>(null)
   const pick=useRef<HTMLInputElement>(null),read=useRef<HTMLInputElement>(null)
   const recipe=useRef<HTMLInputElement>(null)
+  const priorFile=useRef<HTMLInputElement>(null),secondFile=useRef<HTMLInputElement>(null)
+  const [first,setFirst]=useState<FirstSide|null>(null)
+  const [carry,setCarry]=useState<Carry|null>(null)
   const [history,setHistory]=useState<Change[]>([])
   const [active,focus]=useState('')
   const platform=usePlatform()
@@ -132,7 +137,11 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
   function change(next:Setup,reset=false) {
     const fields=reset?['model']:changedFields(setup,next)
     if(!fields.length)return
-    if(reset)focus('')
+    if(reset){
+      focus('')
+      setFirst(null)
+      setCarry(null)
+    }
     setHistory([...(reset?[]:history),{revision:rev+1,fields}].slice(-80))
     setSetup(next)
     setRev(rev+1)
@@ -147,17 +156,59 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
     change(defaults(part),true)
     setModel(plane?planeExample():drills?drillExample():example(part))
   }
+  function flip(){
+    if(!model||!plan||!review||first||!mill||review.actual.issue)return
+    try{
+      const record=captureFirst(model,setup,rev,history,plan.hash,review.name,review.hash)
+      const prior=bindFirst(record,plan,review)
+      change({...setup,fixture:{...setup.fixture,face:setup.fixture.face==='front'?'back':'front',drill:null,depths:{}}})
+      setFirst(record)
+      setCarry(prior)
+      focus('')
+      say('已保留首面实际去量并翻面。请核对第二面的图纸、加工深度和刀具。')
+    }catch(e){fail(explain(e))}
+  }
+  function loadFirst(file:File){
+    if(!first)return
+    setCarry(null);setPlan(null);setReview(null);setSaved('')
+    void run(async()=>{
+      setCarry(await restoreFirst(first,file))
+      say('首面文件核验完成。请重新生成第二面。')
+    })
+  }
+  function changeDrawing(file:File){
+    if(!first)return
+    setPlan(null);setReview(null);setSaved('')
+    void run(async()=>{
+      const next=await importModel(file)
+      if(next.kind!=='drawing')throw Error('第二面需要二维 DXF。')
+      const fixture={...setup.fixture,drill:null,depths:{}}
+      setModel(next)
+      setSetup({...defaults('M01'),fixture,output:setup.output??'mm'})
+      setRev(rev+1)
+      setHistory([{revision:rev+1,fields:['model','second']}])
+      focus('')
+      say('已更换第二面图纸，首面实测保持不变。请确认原图单位。')
+    })
+  }
+  function disconnect(){
+    setFirst(null);setCarry(null);setPlan(null);setReview(null);setSaved('')
+    setRev(rev+1)
+    setHistory([...history,{revision:rev+1,fields:['unlink']}].slice(-80))
+    fail('')
+    say('已解除接续。单面工程从完整毛坯开始。')
+  }
   function saveRecipe(){
     if(!model)return
     void run(async()=>{
-      const data=await saveProcess(model,setup,rev,history)
+      const data=await saveProcess(model,setup,rev,history,first??undefined)
       if(window.api){
         let ok
         try{ok=await window.api.exportLesson('cam',data)}
         catch{throw Error('工程未保存。请选取新文件名并保留 .nccam。')}
         if(!ok){say('已取消保存。');return}
       }else download(setup.part+'.nccam',data,'application/json')
-      say('已保存工艺工程。重开后请重新生成并模拟。')
+      say(first?'已保存工艺工程。重开时请重选首面 NC，再生成第二面。':'已保存工艺工程。重开后请重新生成并模拟。')
     })
   }
   function openRecipe(file:File){
@@ -166,12 +217,14 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
     setSaved('')
     void run(async()=>{
       const data=await openProcess(file)
+      setFirst(data.first??null)
+      setCarry(null)
       setModel(data.model)
       setRev(data.revision)
       setSetup(data.setup)
       setHistory(data.history)
       focus('')
-      say('已恢复工艺工程。请复核加工面和参数，重新生成并模拟。')
+      say(data.first?'已恢复工艺工程。请先重选首面 NC 并核对摘要。':'已恢复工艺工程。请复核加工面和参数，重新生成并模拟。')
     })
   }
   async function run(task:()=>Promise<void>) {
@@ -195,8 +248,10 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
     setPlan(null)
     void run(async()=>{
       const next=await preflight(post(model,setup,rev))
+      if(first&&!carry)throw Error('请先重选首面 NC。')
+      if(carry)transfer(carry,next,next.calculated)
       setPlan(next)
-      say('已从初始毛坯模拟，导出后请重选磁盘文件验证。')
+      say(carry?'已按首面实测结果模拟第二面，请核对双面壁厚。':'已从初始毛坯模拟，导出后请重选磁盘文件验证。')
     })
   }
   function save() {
@@ -219,13 +274,14 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
       const next=await reread(plan,file)
       const id=next.changes[0]?.operation.match(/H\d+$/)?.[0]
       if(id)focus(id)
+      if(carry)transfer(carry,plan,next.actual)
       setReview(next)
     })
   }
   function manifest(){
     if(!plan||!saved)return
     void run(async()=>{
-      const data=JSON.stringify(exportManifest(plan,saved),null,2)
+      const data=JSON.stringify({...exportManifest(plan,saved),firstSide:carry?firstInfo(carry):undefined},null,2)
       if(window.api){
         const ok=await window.api.exportLesson('report',data)
         say(ok?'已导出 NC 清单。请另行回读磁盘文件。':'已取消导出。')
@@ -236,6 +292,7 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
     if(!plan||!review)return
     void run(async()=>{
       const data=JSON.stringify({scope:'NC-Studio 离线教学仿真，禁止实机使用',history,plan,exported:saved,review,
+        twoSides:carry?transferReport(carry,plan,review):undefined,
         gridFormat:'G54 毫米。XY 逐行向右再向上，Z 从右端向卡盘。goal 为模型目标，increment 为阶段增量。data 交替记录个数与百万分之一毫米。体积为网格估计值。'})
       if(new TextEncoder().encode(data).length>4000000)throw Error('报告超过 4 MB。请减少工序后重新生成、导出和回读。')
       if(window.api){
@@ -245,7 +302,7 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
     })
   }
   function open() {
-    if(!review||!plan||review.actual.issue)return
+    if(!review||!plan||review.actual.issue||first)return
     const {ex}=teachingJob(plan.target.part,plan.setup.fixture)
     modal.current?.close()
     onOpen({kind:'project',program:{name:'CAM-'+review.name,path:'',text:review.text},
@@ -260,7 +317,7 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
       modal.current?.showModal()
     }}>CAD / CAM</button>
     <dialog className="cam" ref={modal} aria-label="CAD / CAM 教学工坊" onCancel={e=>{if(busy)e.preventDefault()}}>
-      <div className="cam-head"><strong>CAD / CAM 教学工坊</strong><span>V0.7 P6 · 仅限离线教学，禁止实机使用</span>
+      <div className="cam-head"><strong>CAD / CAM 教学工坊</strong><span>V0.7 P7 · 仅限离线教学，禁止实机使用</span>
         <button className="btn" disabled={busy} onClick={()=>modal.current?.close()}>返回工作台</button></div>
       <fieldset disabled={busy} className="cam-body">
         <div className="cam-bar">
@@ -282,6 +339,19 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
           }}/>
           <span>装夹版本 {rev}</span>
         </div>
+        {first&&<div className="cam-transfer" data-testid="cam-transfer">
+          <span><b>双面接续</b> · 首面 {first.name} · {first.ncHash.slice(0,12)}… · <strong className={!carry||!carry.review.consistent?'cam-warn':''}>
+            {!carry?'待重选首面文件':carry.review.consistent?'首面已核验':'首面有改动 · 使用实测值'}</strong></span>
+          <button className="btn tiny" onClick={()=>priorFile.current?.click()}>重选首面 NC</button>
+          <button className="btn tiny" onClick={()=>secondFile.current?.click()}>更换第二面 DXF</button>
+          <button className="btn tiny" onClick={disconnect}>解除接续</button>
+          <input hidden type="file" data-testid="cam-first-nc" accept=".nc" ref={priorFile} onChange={e=>{
+            const f=e.target.files?.[0];e.target.value='';if(f)loadFirst(f)
+          }}/>
+          <input hidden type="file" data-testid="cam-second-dxf" accept=".dxf" ref={secondFile} onChange={e=>{
+            const f=e.target.files?.[0];e.target.value='';if(f)changeDrawing(f)
+          }}/>
+        </div>}
         <div className="cam-grid">
           <div className="cam-inputs">
             <b>02 装夹与工艺</b>
@@ -289,13 +359,13 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
               <option value="">{unit?'图纸标注 '+unit+'，请确认':'未确认'}</option><option value="mm">毫米 · mm</option><option value="inch">英寸 · in</option>
             </select></label>
             {model?.kind==='mesh'?<p>{model.faces.length?'点击网格或下拉选择面。STEP 保留实体和面的编号。':'STL 未指定单位，请根据图纸确认。'} 旋转视图检查尺寸。当前刀路从 DXF 加工线生成。</p>:<>
-            <label>教学模板<select aria-label="教学模板" value={setup.part} onChange={e=>change({...defaults(e.target.value==='M01'?'M01':'L01'),unit:setup.unit})}>
+            <label>教学模板<select aria-label="教学模板" disabled={!!first} value={setup.part} onChange={e=>change({...defaults(e.target.value==='M01'?'M01':'L01'),unit:setup.unit})}>
               <option value="M01">M01 · 板件铣削与钻孔</option><option value="L01">L01 · 阶梯轴</option>
             </select></label>
             {choices.length>0&&<label>加工特征<select aria-label="加工特征" value={setup.feature} onChange={e=>pickFeature(e.target.value as Setup['feature'])}>
               {choices.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
             </select></label>}
-            {mill?<Workholding {...edit}/>:<p>卡盘 Ø40 × 80 mm 棒料，夹持 15 mm。G54 右端中心。三段上母线，横轴 Z、纵轴半径。</p>}
+            {mill?<Workholding {...edit} linked={!!first}/>:<p>卡盘 Ø40 × 80 mm 棒料，夹持 15 mm。G54 右端中心。三段上母线，横轴 Z、纵轴半径。</p>}
             <div className="cam-pair">{numeric('zeroX','原点 '+(mill?'X':'Z')+' / mm')}{numeric('zeroY','原点 '+(mill?'Y':'R')+' / mm')}</div>
             <label className="cam-flip"><input type="checkbox" checked={setup.mirror} onChange={e=>change({...setup,mirror:e.target.checked})}/>水平镜像</label>
             {facing&&<>{numeric('faceDepth','端面去量 / mm')}<p>0.3～3 mm，步长 0.1 mm。粗车留 0.2 mm。{combined?'保持 G54，台阶长度从新端面量起。':'从棒料右端粗车后精车。'}</p></>}
@@ -314,9 +384,11 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
             </select></label>
             {setup.output==='inch'&&<p>程序按 0.00001 in 输出。工艺参数、注释与测量保持毫米。</p>}
             </>}
-            <button className="btn primary" disabled={!setup.unit||model?.kind!=='drawing'||unconfirmed} onClick={generate}>生成并模拟</button>
+            <button className="btn primary" disabled={!setup.unit||model?.kind!=='drawing'||unconfirmed||!!first&&!carry} onClick={generate}>生成并模拟</button>
           </div>
           <div className="cam-center">
+            {carry&&plan&&<TransferView key={carry.review.hash+plan.hash+(review?.hash??'')} carry={carry} plan={plan} review={review} locate={locate}/>}
+            {carry&&plan&&<b>第二面单独加工 · 图纸与切入深度</b>}
             {(isRectangle||trace||(!mill&&choices.length>0))&&<div className="cam-tree cam-pick">
               {choices.slice(1).map(option=><button key={option.value} className="btn tiny" aria-pressed={option.value===setup.feature}
                 onClick={()=>pickFeature(option.value)}>{option.label}</button>)}
@@ -363,14 +435,16 @@ export function CamStudio({onOpen}:{onOpen:(doc:DocInit)=>void}) {
               }}/>
               <button className="btn cam-manifest" disabled={!saved} onClick={manifest}>导出 NC 清单</button>
               <button className="btn" disabled={!review} onClick={report}>导出报告</button>
-              <button className="btn" disabled={!review||!!review.actual.issue} onClick={open}>仿真副本</button>
+              <button className="btn" disabled={!!first||!review||!!review.actual.issue} onClick={open}>仿真副本</button>
+              {mill&&!first&&review&&<button className="btn cam-pair-action" disabled={!!review.actual.issue} onClick={flip}>保留实测并翻面</button>}
+              {first&&<p className="cam-pair-action">NC 只含第二面工序，双面结果见报告。工作台副本无法传递双面毛坯。</p>}
             </div>
           </div>
         </div>
       </fieldset>
-      <div role="status" className={failure||review&&!review.consistent?'cam-note bad':'cam-note'}>
+      <div role="status" className={failure||review&&!review.consistent||carry&&!carry.review.consistent?'cam-note bad':'cam-note'}>
         {busy?'处理中…':failure||<>
-          {review&&<b>{review.consistent?'文件与教学计划一致':review.changes[0]?
+          {review&&<b>{carry?'第二面 · ':''}{review.consistent?'文件与教学计划一致':review.changes[0]?
             '回读发现差异 · L'+String(review.changes[0].line)+' · '+review.changes[0].operation:'回读发现差异'}</b>}
           {notice||(review?review.actual.issue||'完整测量记录见图纸下方。':'当前支持平面 DXF、闭合 STL 与直边平面 STEP。')}
         </>}

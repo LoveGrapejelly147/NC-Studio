@@ -23,9 +23,19 @@ const content=z.strictObject({
     fixture:fixtureSchema
   }),revision,history:z.array(change).max(80)
 })
-const envelope=z.strictObject({project:content,sha256:z.string().regex(/^[a-f0-9]{64}$/)})
+const fingerprint=z.string().regex(/^[a-f0-9]{64}$/)
+const firstSide=z.strictObject({
+  recipe:content,planHash:fingerprint,ncHash:fingerprint,
+  name:z.string().min(1).max(255).regex(/^[^/\\:*?"<>|]+\.nc$/i).refine(n=>Array.from(n).every(c=>c.charCodeAt(0)>=32))
+})
+export type FirstSide=z.infer<typeof firstSide>
+const paired=z.strictObject({
+  format:z.literal('NC-Studio-CAM'),version:z.literal(2),first:firstSide,second:content
+})
+const projectSchema=z.discriminatedUnion('version',[content,paired])
+const envelope=z.strictObject({project:projectSchema,sha256:fingerprint})
 const encode=(s:string)=>new TextEncoder().encode(s)
-const hash=(body:z.infer<typeof content>)=>digest(encode(JSON.stringify(body)).buffer)
+const hash=(body:z.infer<typeof projectSchema>)=>digest(encode(JSON.stringify(body)).buffer)
 
 export function changedFields(old:Setup,next:Setup) {
   const changed=(a:object,b:object)=>Object.entries(b).filter(([k,v])=>JSON.stringify(Reflect.get(a,k))!==JSON.stringify(v)).map(([k])=>k)
@@ -35,7 +45,7 @@ export function changedFields(old:Setup,next:Setup) {
   return [...changed(a,b),...changed(u,v),...ids]
 }
 
-function check(project:z.infer<typeof content>) {
+export function checkRecipe(project:z.infer<typeof content>) {
   const {source,setup,history,revision}=project
   if(encode(source.text).length>2*1024**2)throw Error('DXF 超过 2 MiB。')
   const model=drawing(source.name,source.text)
@@ -54,12 +64,33 @@ function check(project:z.infer<typeof content>) {
 
 // Persist the recipe only. Neither NC nor an existing acceptance result is
 // trusted or restored. The digest detects accidental changes, not authorship.
-export async function saveProcess(model:Model,setup:Setup,revision:number,history:Change[]) {
+function recipe(model:Model,setup:Setup,revision:number,history:Change[]) {
   if(model.kind!=='drawing')throw Error('工艺工程需要二维 DXF 加工线。')
   const result=content.safeParse({format:'NC-Studio-CAM',version:1,source:{name:model.name,text:model.text},setup,revision,history})
   if(!result.success)throw Error('请检查文件名和工艺参数是否完整。')
-  const project=result.data
-  check(project)
+  checkRecipe(result.data)
+  return result.data
+}
+
+export function captureFirst(model:Model,setup:Setup,revision:number,history:Change[],planHash:string,name:string,ncHash:string):FirstSide {
+  const data=firstSide.safeParse({recipe:recipe(model,setup,revision,history),planHash,name,ncHash})
+  if(!data.success||setup.part!=='M01')throw Error('请核对首面工程、文件名及摘要。')
+  return data.data
+}
+
+export function samePlate(first:FirstSide,next:Setup){
+  const {setup}=first.recipe
+  if(next.part!=='M01'||setup.part!=='M01'||next.fixture.face===setup.fixture.face)
+    throw Error('双面工程需要同一块 M01 板料的两个相反加工面。')
+  for(const field of ['width','length','thick'] as const){
+    if(next.fixture[field]!==setup.fixture[field])throw Error('两次装夹的毛坯尺寸不一致。')
+  }
+}
+
+export async function saveProcess(model:Model,setup:Setup,revision:number,history:Change[],first?:FirstSide) {
+  const current=recipe(model,setup,revision,history)
+  if(first)samePlate(first,setup)
+  const project=first?paired.parse({format:'NC-Studio-CAM',version:2,first,second:current}):current
   const data=JSON.stringify({project,sha256:await hash(project)})
   if(encode(data).length>4_000_000)throw Error('工程超过 4 MB，请精简图纸。')
   return data
@@ -74,5 +105,9 @@ export async function openProcess(file:File) {
   if(!result.success)throw Error('工程格式、参数或版本不支持。')
   const {project,sha256}=result.data
   if(await hash(project)!==sha256)throw Error('工程摘要不匹配。请核对原文件。')
-  return check(project)
+  if(project.version===1)return {...checkRecipe(project),first:undefined}
+  const current=checkRecipe(project.second)
+  checkRecipe(project.first.recipe)
+  samePlate(project.first,current.setup)
+  return {...current,first:project.first}
 }

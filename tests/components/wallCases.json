@@ -1,0 +1,82 @@
+{
+  "holes": [
+    { "x": -25, "y": -12, "a": 6, "b": 6, "wall": 8, "overlap": 0 },
+    { "x": 24, "y": 10, "a": 6, "b": 13.999, "wall": 0.001, "overlap": 0 },
+    { "x": -25, "y": 13, "a": 12, "b": 8, "wall": 0, "overlap": 0 },
+    { "x": 24, "y": -14, "a": 12, "b": 10, "wall": 0, "overlap": 2 }
+  ],
+  "rows": [
+    {
+      "nx": 2,
+      "ny": 2,
+      "cell": 1,
+      "width": 1.5,
+      "length": 1.5,
+      "thick": 20,
+      "prior": [10, 8, 4, 6],
+      "wall": [0, 8, 0, 10],
+      "added": [10, 4, 16, 4],
+      "overlap": [5, 0, 4, 0],
+      "priorMm3": 14.5,
+      "addedMm3": 16.5,
+      "overlapMm3": 3.25,
+      "removedMm3": 31,
+      "remainingMm3": 14,
+      "throughMm2": 0.75
+    },
+    {
+      "nx": 3,
+      "ny": 3,
+      "cell": 1,
+      "width": 2.5,
+      "length": 2.5,
+      "thick": 20,
+      "prior": [12, 4, 0, 5, 7, 2, 8, 9, 6],
+      "wall": [0, 6, 0, 10, 0, 4, 12, 0, 2],
+      "added": [8, 10, 20, 5, 13, 14, 0, 11, 12],
+      "overlap": [6, 0, 0, 0, 3, 0, 0, 9, 0],
+      "priorMm3": 35.5,
+      "addedMm3": 69.5,
+      "overlapMm3": 13.5,
+      "removedMm3": 105,
+      "remainingMm3": 20,
+      "throughMm2": 2.75
+    },
+    {
+      "nx": 3,
+      "ny": 2,
+      "cell": 1,
+      "width": 2.5,
+      "length": 1.5,
+      "thick": 20,
+      "prior": [5, 6, 10, 3, 9, 8],
+      "wall": [0, 8, 4, 0, 6, 10],
+      "added": [15, 6, 6, 17, 5, 2],
+      "overlap": [2, 0, 0, 3, 0, 0],
+      "priorMm3": 27.75,
+      "addedMm3": 25.25,
+      "overlapMm3": 2,
+      "removedMm3": 53,
+      "remainingMm3": 22,
+      "throughMm2": 0.75
+    },
+    {
+      "nx": 2,
+      "ny": 3,
+      "cell": 1,
+      "width": 1.5,
+      "length": 2.5,
+      "thick": 20,
+      "prior": [5, 0, 8, 6, 10, 12],
+      "wall": [8, 0, 2, 0, 10, 6],
+      "added": [7, 20, 10, 14, 0, 2],
+      "overlap": [0, 0, 0, 4, 0, 0],
+      "priorMm3": 28.25,
+      "addedMm3": 32.75,
+      "overlapMm3": 4,
+      "removedMm3": 61,
+      "remainingMm3": 14,
+      "throughMm2": 1.5
+    }
+  ]
+}

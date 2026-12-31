@@ -6,13 +6,13 @@ import type {Preview,Review} from './verify'
 
 type Edit={value:Fixture;update:(patch:Partial<Fixture>)=>void}
 
-export function Workholding({value:f,update}:Edit) {
+export function Workholding({value:f,update,linked=false}:Edit&{linked?:boolean}) {
   const dim=(k:'width'|'length'|'thick'|'clearance'|'allowance',label:string)=>
-    <label>{label}<input type="number" step="0.001" aria-label={label} value={Number.isFinite(f[k])?f[k]:''}
+    <label>{label}<input type="number" step="0.001" aria-label={label} disabled={linked&&['width','length','thick'].includes(k)} value={Number.isFinite(f[k])?f[k]:''}
       onChange={e=>update({[k]:e.target.valueAsNumber})}/></label>
   return <>
     <div className="cam-pair">
-      <label>加工面<select aria-label="加工面" value={f.face} onChange={e=>update({face:e.target.value==='back'?'back':'front',drill:null})}>
+      <label>加工面<select aria-label="加工面" disabled={linked} value={f.face} onChange={e=>update({face:e.target.value==='back'?'back':'front',drill:null})}>
         <option value="front">正面</option><option value="back">翻面 · X</option>
       </select></label>
       <label>G54 基准<select aria-label="G54 基准" value={f.datum} onChange={e=>update({datum:e.target.value==='corner'?'corner':'center'})}>
@@ -28,7 +28,7 @@ export function Workholding({value:f,update}:Edit) {
     </details>
     <p>{f.vise==='standard'?'标准':'加高'}平口钳 · {[f.width,f.length,f.thick].map(v=>Number.isFinite(v)?v:'—').join(' × ')} mm
       <br/>安全平面 {Number.isFinite(f.clearance)?f.clearance:'—'} · 底余量 {Number.isFinite(f.allowance)?f.allowance:'—'} mm</p>
-    {f.face==='back'&&<div className="cam-warn">绕 X 轴翻转 180°，背面向上。孔槽从新顶面切入，按整块毛坯重算。</div>}
+    {linked?<div>沿用首面实际去量，加工面与板料尺寸已锁定。</div>:f.face==='back'&&<div className="cam-warn">绕 X 轴翻转 180°，背面向上。孔槽从新顶面切入，按整块毛坯重算。</div>}
   </>
 }
 
@@ -69,6 +69,6 @@ export function HoleEditor({model,setup,value:f,active,focus,update,plan,review}
     </div>
     {plan?<p>计划深度 {plan.calculated.holes[idx]?.depth} mm · 回读 {measured?
       'X'+fmt(measured.x)+' Y'+fmt(measured.y)+' 深 '+(measured.depth===null?'越界':fmt(measured.depth))+' mm':'—'}</p>:
-      <p>点选圆或孔号修正孔深。图层 DRILL_D6 表示原图深 6，未标注时须补填。孔底、孔间和边缘至少留 1 mm。</p>}
+      <p>点选圆或孔号修正孔深。图层 DRILL_D6 表示原图深 6，未标注时须补填。单面计划须留 1 mm 孔底、孔间及边缘余量。翻面后请另查双面壁厚。</p>}
   </section>
 }

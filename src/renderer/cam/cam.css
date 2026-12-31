@@ -130,3 +130,22 @@
   .cam-ring-row { grid-template-columns:64px minmax(75px,1fr) minmax(62px,102px); }
   .cam-ring-row span { grid-column:2/-1; justify-self:end; }
 }
+
+.cam-transfer,.cam-wall-title { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.cam-transfer { border-left:3px solid #24a69b; background:var(--raised); padding:7px 10px; margin-bottom:8px; }
+.cam-transfer span { flex:1; overflow-wrap:anywhere; min-width:190px; }
+.cam-transfer strong { color:#198267; }
+.cam-wall-title { justify-content:space-between; }
+.cam-wall-title span,.cam-wall-legend { font-size:12px; }
+.cam-wall-legend { margin:4px 0; }
+.cam-wall-strip { display:flex; background:#bdc4c9; height:7px; margin:6px 1px 0; }
+.cam-wall-strip i:first-child { background:#588ed4; }
+.cam-wall-strip i:last-child { background:#159680; }
+.cam-walls .cam-results { font-size:12px; }
+.cam-walls .cam-results td,.cam-walls .cam-results th { padding:3px; }
+.cam-walls .cam-map-stat { min-width:122px; }
+.cam-actions .cam-pair-action { grid-column:1/-1; order:2; }
+.cam-actions .btn.cam-pair-action { font-weight:600; border-color:#198a7b; }
+.cam-transfer + .cam-grid > div { max-height:max(485px,calc(94vh - 229px)); overflow:auto; }
+@media(max-width:975px){ .cam-transfer + .cam-grid > div { max-height:none; } }
+@media(max-width:520px){ .cam-walls .cam-map { flex-direction:column; } .cam-walls .cam-field { width:100%; flex-basis:auto; } }
