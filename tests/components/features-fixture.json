@@ -1,0 +1,306 @@
+{
+  "cases": [
+    {
+      "title": "Open slot two vertical edges",
+      "segments": [
+        {
+          "line": 1,
+          "x1": -12,
+          "y1": -30,
+          "x2": -12,
+          "y2": 30
+        },
+        {
+          "line": 2,
+          "x1": 12,
+          "y1": -30,
+          "x2": 12,
+          "y2": 30
+        }
+      ],
+      "expected": [
+        "open-slot"
+      ],
+      "pass": true
+    },
+    {
+      "title": "Closed rectangle four edges",
+      "segments": [
+        {
+          "line": 1,
+          "x1": 0,
+          "y1": 0,
+          "x2": 40,
+          "y2": 0
+        },
+        {
+          "line": 2,
+          "x1": 40,
+          "y1": 0,
+          "x2": 40,
+          "y2": 30
+        },
+        {
+          "line": 3,
+          "x1": 40,
+          "y1": 30,
+          "x2": 0,
+          "y2": 30
+        },
+        {
+          "line": 4,
+          "x1": 0,
+          "y1": 30,
+          "x2": 0,
+          "y2": 0
+        }
+      ],
+      "expected": [
+        "contour",
+        "pocket"
+      ],
+      "pass": true
+    },
+    {
+      "title": "Closed rectangle four edges shuffled",
+      "segments": [
+        {
+          "line": 3,
+          "x1": 100,
+          "y1": 20,
+          "x2": 60,
+          "y2": 20
+        },
+        {
+          "line": 1,
+          "x1": 60,
+          "y1": -20,
+          "x2": 60,
+          "y2": 20
+        },
+        {
+          "line": 4,
+          "x1": 100,
+          "y1": -20,
+          "x2": 100,
+          "y2": 20
+        },
+        {
+          "line": 2,
+          "x1": 60,
+          "y1": -20,
+          "x2": 100,
+          "y2": -20
+        }
+      ],
+      "expected": [
+        "contour",
+        "pocket"
+      ],
+      "pass": true
+    },
+    {
+      "title": "Invalid diagonal segment",
+      "segments": [
+        {
+          "line": 5,
+          "x1": 0,
+          "y1": 0,
+          "x2": 20,
+          "y2": 20
+        }
+      ],
+      "expected": [
+        "invalid-diagonal"
+      ],
+      "pass": false
+    },
+    {
+      "title": "Gap in closed rectangle",
+      "segments": [
+        {
+          "line": 6,
+          "x1": 0,
+          "y1": 0,
+          "x2": 20,
+          "y2": 0
+        },
+        {
+          "line": 7,
+          "x1": 20,
+          "y1": 0,
+          "x2": 20,
+          "y2": 20
+        },
+        {
+          "line": 8,
+          "x1": 20,
+          "y1": 20,
+          "x2": 0,
+          "y2": 20
+        },
+        {
+          "line": 9,
+          "x1": 0,
+          "y1": 20,
+          "x2": 0,
+          "y2": 1
+        }
+      ],
+      "expected": [
+        "gap"
+      ],
+      "pass": false
+    },
+    {
+      "title": "Duplicate line segment",
+      "segments": [
+        {
+          "line": 10,
+          "x1": 0,
+          "y1": 0,
+          "x2": 20,
+          "y2": 0
+        },
+        {
+          "line": 11,
+          "x1": 0,
+          "y1": 0,
+          "x2": 20,
+          "y2": 0
+        }
+      ],
+      "expected": [
+        "duplicate-line"
+      ],
+      "pass": false
+    },
+    {
+      "title": "Zero length segment",
+      "segments": [
+        {
+          "line": 12,
+          "x1": 5,
+          "y1": 5,
+          "x2": 5,
+          "y2": 5
+        }
+      ],
+      "expected": [
+        "zero-length"
+      ],
+      "pass": false
+    },
+    {
+      "title": "Nonfinite coordinate from overflow",
+      "segments": [
+        {
+          "line": 13,
+          "x1": 1e308,
+          "y1": 1e308,
+          "x2": 1e308,
+          "y2": -1e308
+        }
+      ],
+      "expected": [
+        "nonfinite-coordinate"
+      ],
+      "pass": false
+    },
+    {
+      "title": "Self crossing closed loop",
+      "segments": [
+        {
+          "line": 14,
+          "x1": 0,
+          "y1": 0,
+          "x2": 30,
+          "y2": 0
+        },
+        {
+          "line": 15,
+          "x1": 30,
+          "y1": 0,
+          "x2": 30,
+          "y2": 30
+        },
+        {
+          "line": 16,
+          "x1": 30,
+          "y1": 30,
+          "x2": 10,
+          "y2": 30
+        },
+        {
+          "line": 17,
+          "x1": 10,
+          "y1": 30,
+          "x2": 10,
+          "y2": -10
+        },
+        {
+          "line": 18,
+          "x1": 10,
+          "y1": -10,
+          "x2": 20,
+          "y2": -10
+        },
+        {
+          "line": 19,
+          "x1": 20,
+          "y1": -10,
+          "x2": 20,
+          "y2": 20
+        },
+        {
+          "line": 20,
+          "x1": 20,
+          "y1": 20,
+          "x2": 0,
+          "y2": 20
+        },
+        {
+          "line": 21,
+          "x1": 0,
+          "y1": 20,
+          "x2": 0,
+          "y2": 0
+        }
+      ],
+      "expected": [
+        "self-crossing"
+      ],
+      "pass": false
+    },
+    {
+      "title": "Unsupported three edge shape",
+      "segments": [
+        {
+          "line": 22,
+          "x1": 0,
+          "y1": 0,
+          "x2": 20,
+          "y2": 0
+        },
+        {
+          "line": 23,
+          "x1": 20,
+          "y1": 0,
+          "x2": 20,
+          "y2": 20
+        },
+        {
+          "line": 24,
+          "x1": 20,
+          "y1": 20,
+          "x2": 0,
+          "y2": 20
+        }
+      ],
+      "expected": [
+        "unsupported-three-edge"
+      ],
+      "pass": false
+    }
+  ]
+}

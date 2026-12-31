@@ -12,6 +12,7 @@ import {rectangleFromSegments,type Rectangle,type Segment} from './contour'
 
 export type Part = 'L01' | 'M01'
 export type Unit = 'mm' | 'inch' | null
+export type FeatureChoice = 'auto'|'slot'|'holes'|'face'|'contour'|'pocket'
 export interface Setup {
   fixture: Fixture
   part: Part
@@ -22,9 +23,10 @@ export interface Setup {
   depth: number
   tool: number
   post: 'teaching' | 'unavailable'
+  feature: FeatureChoice
 }
 export const defaults = (part: Part): Setup => ({
-  part, fixture:standard(), unit: null, zeroX: 0, zeroY: 0, mirror: false, depth: 5, tool: 2, post: 'teaching'
+  part, fixture:standard(), unit: null, zeroX: 0, zeroY: 0, mirror: false, depth: 5, tool: 2, post: 'teaching', feature: 'auto'
 })
 
 export function drawing(name: string, text: string) {
@@ -102,8 +104,26 @@ export interface Target {
   span: number
   lines: number[]
   holes: Hole[]
-  feature: 'shaft'|'slot'|'holes'|'face'
+  feature: 'shaft'|'slot'|'holes'|'face'|'contour'|'pocket'
   rectangle?: Rectangle
+}
+
+export type FeatureOption = {value:FeatureChoice;label:string}
+
+export function featureOptions(model:Model,setup:Setup):FeatureOption[] {
+  if(model.kind!=='drawing')return []
+  if(setup.part==='L01')return [{value:'auto',label:'自动 · 阶梯轴轮廓'}]
+  const lines=model.entities.filter(e=>e.kind==='line')
+  const circles=model.entities.filter(e=>e.kind==='circle')
+  if(circles.length&&!lines.length)return [{value:'auto',label:'自动 · 孔组'},{value:'holes',label:'孔组'}]
+  if(lines.length===2&&!circles.length)return [{value:'auto',label:'自动 · 开口槽'},{value:'slot',label:'开口槽'}]
+  if(lines.length===4&&!circles.length)return [
+    {value:'auto',label:'自动 · 平面铣'},
+    {value:'face',label:'平面铣'},
+    {value:'contour',label:'矩形轮廓'},
+    {value:'pocket',label:'矩形型腔'},
+  ]
+  return [{value:'auto',label:'自动识别'}]
 }
 
 export function recognize(model:Model,setup:Setup):Target {
@@ -131,6 +151,7 @@ export function recognize(model:Model,setup:Setup):Target {
   })
   const includes=(...row:number[])=>segments.some(seg=>row.every((n,i)=>n===seg[i]))
   if(turn) {
+    if(setup.feature!=='auto')throw Error('阶梯轴只支持自动轮廓特征。')
     const size=exact(box.minY*2)
     const span=-(segments.find(s=>s[0]===s[2])?.[0]??0)
     if(segments.length!==3||!includes(-span,size/2,0,size/2)||!includes(-span,size/2,-span,20)||!includes(-80,20,-span,20))
@@ -138,9 +159,13 @@ export function recognize(model:Model,setup:Setup):Target {
     if(size<20||size>38||span<15||span>45)throw Error('本模板支持直径 20～38、台阶长度 15～45 mm。')
     return {part,size,span,lines,holes,feature:'shaft'}
   }
-  if(!segments.length&&holes.length)return {part,size:0,span:0,lines,holes,feature:'holes'}
+  if(!segments.length&&holes.length) {
+    if(setup.feature!=='auto'&&setup.feature!=='holes')throw Error('当前图纸只支持孔组特征。')
+    return {part,size:0,span:0,lines,holes,feature:'holes'}
+  }
   if(holes.length&&segments.length!==2)throw Error('孔与封闭面不能在同一教学工序中混合。')
   if(segments.length===4){
+    if(setup.feature==='slot'||setup.feature==='holes')throw Error('请选择平面、轮廓或型腔特征。')
     const contourSegments:Segment[]=entities.filter((e): e is Extract<Entity,{kind:'line'}>=>e.kind==='line').map(e=>({line:e.line,x1:exact(e.x1-cx),y1:exact(e.y1-cy),x2:exact(e.x2-cx),y2:exact(e.y2-cy)}))
     const rectangle=rectangleFromSegments(contourSegments)
     if(rectangle.minX < -width/2 || rectangle.maxX > width/2 || rectangle.minY < -length/2 || rectangle.maxY > length/2)throw Error('封闭平面超出毛坯。')
@@ -148,8 +173,10 @@ export function recognize(model:Model,setup:Setup):Target {
     const size=exact(setup.depth)
     if(size<1||size>8)throw Error('教学平面深度范围为 1～8 mm。')
     if(setup.fixture.allowance>=size)throw Error('粗铣底余量必须小于平面深度。')
-    return {part,size,span:0,lines,holes,feature:'face',rectangle}
+    const feature=setup.feature==='contour'?'contour':setup.feature==='pocket'?'pocket':'face'
+    return {part,size,span:0,lines,holes,feature,rectangle}
   }
+  if(setup.feature!=='auto'&&setup.feature!=='slot')throw Error('当前图纸只支持开口槽特征。')
   const half=exact(bounds(edges).maxX-cx)
   if(segments.length!==2||!includes(-half,-length/2,-half,length/2)||!includes(half,-length/2,half,length/2))
     throw Error('需关于板料中心对称、两端贯通 Y 边界的两条槽边。开口槽不可按型腔加工。')
